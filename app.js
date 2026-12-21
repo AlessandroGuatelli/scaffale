@@ -7,7 +7,7 @@
     if(/^https?:/.test(id))return id;
     return SB_URL+'/storage/v1/object/public/covers/'+String(id).split('/').map(encodeURIComponent).join('/');
   }
-  var XKEYS=['pages','pageNow','publisher','genre','quotes','vTot','vOwn','vRead','note','dStart','dEnd','sSeason','sEp','platform','cond','price','value','favT','loanTo','loanDate','tags'];
+  var XKEYS=['saga','pages','pageNow','publisher','genre','quotes','vTot','vOwn','vRead','note','dStart','dEnd','sSeason','sEp','platform','cond','price','value','favT','loanTo','loanDate','tags'];
   function toRow(id,d){var ex={};XKEYS.forEach(function(k){var v=d[k];if(v==null||v===''||(Array.isArray(v)&&!v.length))return;ex[k]=v});return {extra:ex,id:id,cat:d.cat,title:d.title,credit:d.credit||'',year:d.year||null,status:d.status||null,prog:d.prog||'todo',rating:d.rating||null,plays:d.plays||0,cover:d.coverId||null,spotify_url:d.spotifyUrl||null,created_at:new Date(d.createdAt||Date.now()).toISOString()}}
   function fromRow(r){var o={id:r.id,cat:r.cat,title:r.title,credit:r.credit||'',status:r.status,prog:r.prog,plays:r.plays||0,createdAt:Date.parse(r.created_at)};if(r.year)o.year=r.year;if(r.rating)o.rating=r.rating;if(r.cover)o.coverId=r.cover;if(r.spotify_url)o.spotifyUrl=r.spotify_url;if(r.extra&&typeof r.extra==='object')XKEYS.forEach(function(k){if(r.extra[k]!=null)o[k]=r.extra[k]});return o}
   function emit(){var snap={docs:Array.from(CACHE.values()).map(function(it){return {id:it.id,data:function(){var o=Object.assign({},it);delete o.id;return o}}})};SUBS.forEach(function(f){f(snap)})}
@@ -222,6 +222,7 @@
       var d=el('div','yc');d.appendChild(el('b','',c[0]));d.appendChild(el('span','',c[1]));g.appendChild(d);
     });
     box.appendChild(g);
+    var gl=el('div','goals');goalRows(gl);if(gl.firstChild)box.appendChild(gl);
     if(!PUB){var tb=el('button','pill tlb','Strumenti');tb.type='button';tb.onclick=toolsOpen;box.appendChild(tb)}
     var bars=el('div','bars');var mx=1;
     CATS.forEach(function(c){mx=Math.max(mx,items.filter(function(i){return i.cat===c.id}).length)});
@@ -800,6 +801,9 @@
     var x=el('button','pill ic','\u2715');x.type='button';x.setAttribute('aria-label','Chiudi');x.onclick=toolsClose;hd.appendChild(x);card.appendChild(hd);
     function sec(t,sub){var s=el('section','tsec');s.appendChild(el('h4','',t));if(sub)s.appendChild(el('p','sub',sub));card.appendChild(s);return s}
     function btn(label,fn,cls){var b=el('button','pill'+(cls?' '+cls:''),label);b.type='button';b.onclick=fn;return b}
+    var sT=sec('Stasera cosa?','Pesco a caso tra quello che aspetta.');secTonight(sT,toolsClose);
+    var sN=sec('Novit\u00e0 e uscite','Nuovi volumi dei manga che segui e prossimi episodi delle serie.');secNews(sN);
+    var sQ=sec('Obiettivi dell\u2019anno','Quanti ne vuoi finire quest\u2019anno.');secGoals(sQ);
     // anno
     var sA=sec('Il tuo anno in numeri','Un\u2019immagine da salvare o condividere.');
     var cvWrap=el('div','tcv');sA.appendChild(btn('Crea immagine',function(){cvWrap.textContent='';yearImage(cvWrap)},'p'));sA.appendChild(cvWrap);
@@ -809,6 +813,11 @@
     // galleria
     var sG=sec('Galleria pubblica','Un link di sola lettura da mandare agli amici. Non mostra note, prezzi, prestiti n\u00e9 citazioni.');
     var gb=el('div','tgal');sG.appendChild(gb);galleryBox(gb);
+    var sU=sec('Numeri');secNumbers(sU);
+    var sSg=sec('Saghe e serie');secSagas(sSg);
+    var sI=sec('Importa da Goodreads o MyAnimeList','Carica l\u2019esportazione CSV di Goodreads o il file XML di MyAnimeList (manga). Aggiunge solo i titoli nuovi.');
+    var fm=el('input');fm.type='file';fm.accept='.csv,.xml,text/csv,text/xml';fm.hidden=true;fm.onchange=function(){if(fm.files[0])importMulti(fm.files[0],il);fm.value=''};
+    sI.appendChild(fm);sI.appendChild(btn('Scegli il file',function(){fm.click()}));var il=el('div','sub');sI.appendChild(il);
     // backup
     var sB=sec('Backup','Scarica tutta la collezione in un file, oppure ripristina da un file. Il ripristino aggiunge solo ci\u00f2 che manca.');
     sB.appendChild(btn('Scarica backup',backupDown));
@@ -903,6 +912,133 @@
       r.appendChild(ad);host.appendChild(r);
     });
   }
+  /* ---------- obiettivi, stasera, novit\u00e0, numeri, saghe, import ---------- */
+  function doneYear(i){return i.dEnd?+String(i.dEnd).slice(0,4):(i.createdAt?new Date(i.createdAt).getFullYear():0)}
+  function goalsGet(){try{return JSON.parse(localStorage.getItem('goals')||'{}')||{}}catch(e){return {}}}
+  function goalsSet(g){var s=JSON.stringify(g);try{localStorage.setItem('goals',s)}catch(e){}try{setKey('goals',s)}catch(e){}}
+  function goalRows(box,cats){
+    var Y=new Date().getFullYear(),g=goalsGet();
+    (cats||CATS.map(function(c){return c.id})).forEach(function(id){
+      var n=+g[id];if(!n)return;
+      var d=items.filter(function(i){return i.cat===id&&i.prog==='done'&&doneYear(i)===Y}).length,c=cat(id);
+      var r=el('div','goal');r.appendChild(el('span','',c.name+' '+Y));
+      var tr=el('div','gtr'),bi=el('i');bi.style.width=Math.min(100,Math.round(d/n*100))+'%';tr.appendChild(bi);r.appendChild(tr);r.appendChild(el('b','',d+'/'+n));box.appendChild(r);
+    });
+  }
+  function secGoals(sec){
+    var box=el('div','goals');sec.appendChild(box);
+    function draw(){box.textContent='';goalRows(box);if(!box.firstChild)box.appendChild(el('div','sub','Nessun obiettivo impostato.'))}
+    draw();
+    var row=el('div','lrow2'),sel=document.createElement('select');sel.setAttribute('aria-label','Categoria');
+    CATS.forEach(function(c){var o=document.createElement('option');o.value=c.id;o.textContent=c.name;sel.appendChild(o)});
+    var inp=el('input');inp.type='number';inp.min=0;inp.max=999;inp.placeholder='Quanti?';inp.setAttribute('aria-label','Obiettivo annuale');
+    var go=el('button','pill','Imposta');go.type='button';
+    go.onclick=function(){var g=goalsGet(),n=parseInt(inp.value,10)||0;if(n>0)g[sel.value]=n;else delete g[sel.value];goalsSet(g);inp.value='';draw()};
+    row.appendChild(sel);row.appendChild(inp);row.appendChild(go);sec.appendChild(row);
+  }
+  function secTonight(sec,close){
+    var cats=['tutti'],pool=el('div','tact'),res=el('div','tres'),pick='tutti',st='all';
+    var all=el('select');all.setAttribute('aria-label','Categoria');[['tutti','Tutto']].concat(CATS.map(function(c){return [c.id,c.name]})).forEach(function(c){var o=document.createElement('option');o.value=c[0];o.textContent=c[1];all.appendChild(o)});
+    var sst=el('select');sst.setAttribute('aria-label','Da dove');[['all','Da tutto'],['own','Quello che ho'],['wish','La lista desideri']].forEach(function(c){var o=document.createElement('option');o.value=c[0];o.textContent=c[1];sst.appendChild(o)});
+    var go=el('button','pill p','Scegli per me');go.type='button';
+    function roll(){
+      var L=items.filter(function(i){return (i.prog||'todo')==='todo'&&(all.value==='tutti'||i.cat===all.value)&&(sst.value==='all'||(i.status||'own')===sst.value)});
+      res.textContent='';
+      if(!L.length){res.appendChild(el('div','sub','Non c\u2019\u00e8 nulla in attesa con questi filtri.'));return}
+      var it=L[Math.floor(Math.random()*L.length)];
+      var card=el('div','tpick');card.appendChild(el('b','',it.title));card.appendChild(el('span','',[cat(it.cat).name,it.credit,it.year].filter(Boolean).join(' \u00b7 ')));
+      var op=el('button','pill','Apri');op.type='button';op.onclick=function(){close();openHold(it)};card.appendChild(op);res.appendChild(card);
+    }
+    go.onclick=roll;pool.appendChild(all);pool.appendChild(sst);pool.appendChild(go);sec.appendChild(pool);sec.appendChild(res);
+  }
+  async function novitaScan(){
+    var out=[],seen={};try{seen=JSON.parse(localStorage.getItem('nov_m')||'{}')}catch(e){}
+    var mg=items.filter(function(i){return i.cat==='manga'&&(i.vOwn||i.vRead||i.prog==='doing')}).slice(0,15);
+    for(var k=0;k<mg.length;k++){
+      var it=mg[k],m=await anilistVols(it);if(!m||!m.volumes)continue;
+      var fresh=seen[it.id]!=null&&m.volumes>seen[it.id];
+      if(m.volumes>(it.vOwn||0)||fresh)out.push({t:it.title,s:(fresh?'nuovo volume uscito: ':'')+m.volumes+' usciti, ne hai '+(it.vOwn||0)+' (ti mancano '+Math.max(0,m.volumes-(it.vOwn||0))+')',n:fresh?2:1});
+      seen[it.id]=m.volumes;
+    }
+    try{localStorage.setItem('nov_m',JSON.stringify(seen))}catch(e){}
+    var sr=items.filter(function(i){return i.cat==='serie'&&(i.prog==='doing'||i.sSeason)&&i.prog!=='done'}).slice(0,10);
+    for(var q=0;q<sr.length;q++){
+      try{
+        var it2=sr[q],s=await tmReq('/search/tv',{query:it2.title,language:'it-IT'}),f=s.results&&s.results[0];if(!f)continue;
+        var d=await tmReq('/tv/'+f.id,{language:'it-IT'}),ne=d.next_episode_to_air;
+        if(ne&&ne.air_date){var dt=new Date(ne.air_date+'T12:00:00');out.push({t:it2.title,s:'prossimo episodio S'+ne.season_number+'E'+ne.episode_number+' il '+dt.getDate()+' '+MESI_L[dt.getMonth()]+' '+dt.getFullYear(),n:1})}
+        else if(d.last_episode_to_air&&it2.sSeason&&(d.last_episode_to_air.season_number>it2.sSeason||(d.last_episode_to_air.season_number===it2.sSeason&&d.last_episode_to_air.episode_number>(it2.sEp||0))))out.push({t:it2.title,s:'ci sono episodi nuovi: sei a S'+it2.sSeason+'E'+(it2.sEp||0)+', ultimo uscito S'+d.last_episode_to_air.season_number+'E'+d.last_episode_to_air.episode_number,n:1});
+      }catch(e){}
+    }
+    return out;
+  }
+  function secNews(sec){
+    var box=el('div','tsug');sec.appendChild(box);
+    var b=el('button','pill p','Controlla le uscite');b.type='button';
+    b.onclick=async function(){b.disabled=true;box.textContent='';box.appendChild(el('div','sub','Controllo manga e serie\u2026'));var o=await novitaScan();box.textContent='';b.disabled=false;
+      if(!o.length){box.appendChild(el('div','sub','Nessuna novit\u00e0 (per le serie serve la chiave TMDB; i manga contano se hai impostato i volumi).'));return}
+      o.forEach(function(x){var r=el('div','tsi'),tx=el('div');tx.appendChild(el('b','',x.t));tx.appendChild(el('span','',x.s));r.appendChild(tx);box.appendChild(r)})};
+    sec.insertBefore(b,box);
+  }
+  function novitaAuto(){
+    var day=new Date().toISOString().slice(0,10),last='';try{last=localStorage.getItem('nov_t')||''}catch(e){}
+    if(last===day||PUB)return;try{localStorage.setItem('nov_t',day)}catch(e){}
+    novitaScan().then(function(o){if(o.length&&$('note').hidden)showNote('Novit\u00e0: '+o[0].t+' \u2014 '+o[0].s+(o.length>1?' (e altre '+(o.length-1)+', vedi Strumenti)':''))}).catch(function(){});
+  }
+  function secNumbers(sec){
+    var L=[],eur=function(n){return Number(n).toLocaleString('it-IT',{style:'currency',currency:'EUR'})};
+    var pages=items.filter(function(i){return i.cat==='libri'&&i.prog==='done'&&i.pages}).reduce(function(a,i){return a+i.pages},0);
+    if(pages)L.push(['Pagine lette',pages.toLocaleString('it-IT')]);
+    var sp=items.filter(function(i){return i.price!=null}).reduce(function(a,i){return a+i.price},0),vl=items.filter(function(i){return i.value!=null}).reduce(function(a,i){return a+i.value},0);
+    if(sp)L.push(['Speso (dove indicato)',eur(sp)]);if(vl)L.push(['Valore stimato',eur(vl)]);
+    var du=items.filter(function(i){return i.dStart&&i.dEnd}).map(function(i){return Math.round((new Date(i.dEnd)-new Date(i.dStart))/864e5)}).filter(function(n){return n>=0});
+    if(du.length)L.push(['Giorni medi per finire',String(Math.round(du.reduce(function(a,b){return a+b},0)/du.length))]);
+    CATS.forEach(function(c){var r=items.filter(function(i){return i.cat===c.id&&i.rating>0});if(r.length)L.push(['Voto medio '+c.name.toLowerCase(),(r.reduce(function(a,i){return a+i.rating},0)/r.length).toFixed(1).replace('.',',')+' \u2605'])});
+    var nn=items.filter(function(i){return i.note}).length;if(nn)L.push(['Con una tua nota',String(nn)]);
+    var lo=items.filter(function(i){return i.loanTo}).length;if(lo)L.push(['In prestito',String(lo)]);
+    if(!L.length)sec.appendChild(el('div','sub','Aggiungi pagine, prezzi o date dal modulo di modifica per vedere i numeri.'));
+    var dl=el('dl','kv');L.forEach(function(x){dl.appendChild(el('dt','',x[0]));dl.appendChild(el('dd','',x[1]))});sec.appendChild(dl);
+  }
+  function secSagas(sec){
+    var g={};items.forEach(function(i){if(i.saga){(g[i.saga]=g[i.saga]||[]).push(i)}});
+    var ks=Object.keys(g).sort(function(a,b){return a.localeCompare(b,'it')});
+    if(!ks.length){sec.appendChild(el('div','sub','Scrivi "Saga o serie" nel modulo di modifica per raggrupparli.'));return}
+    ks.forEach(function(k){
+      var L=g[k],own=L.filter(function(i){return (i.status||'own')==='own'}).length,dn=L.filter(function(i){return i.prog==='done'}).length;
+      var r=el('div','tsi'),tx=el('div');tx.appendChild(el('b','',k));tx.appendChild(el('span','',L.length+' elementi \u00b7 '+own+' posseduti \u00b7 '+dn+' finiti \u2014 '+L.map(function(i){return i.title}).slice(0,4).join(', ')+(L.length>4?'\u2026':'')));r.appendChild(tx);sec.appendChild(r);
+    });
+  }
+  async function importMulti(file,log){
+    try{
+      var txt=await file.text(),add=[];
+      if(/\.xml$/i.test(file.name)||/^\s*<\?xml/.test(txt)){
+        var doc=new DOMParser().parseFromString(txt,'text/xml');
+        Array.from(doc.querySelectorAll('manga')).forEach(function(m){
+          function g(t){var e=m.querySelector(t);return e?e.textContent.trim():''}
+          var title=g('series_title');if(!title)return;
+          var stt=g('my_status'),d={cat:'manga',title:title,credit:'',status:/plan/i.test(stt)?'wish':'own',prog:/complet/i.test(stt)?'done':/read|hold/i.test(stt)?'doing':'todo',createdAt:Date.now()};
+          var rd=parseInt(g('my_read_volumes'),10)||0,tv=parseInt(g('series_volumes'),10)||0,sc=parseInt(g('my_score'),10)||0;
+          if(rd)d.vRead=rd;if(tv)d.vTot=tv;if(sc)d.rating=Math.max(1,Math.min(5,Math.round(sc/2)));add.push(d);
+        });
+      }else{
+        lbCsv(txt).forEach(function(r){
+          var title=(r['title']||'').replace(/\s*\(.*#\d+.*\)\s*$/,'').trim();if(!title)return;
+          var sh=(r['exclusive shelf']||'').toLowerCase(),d={cat:'libri',title:title,credit:(r['author']||'').trim(),status:sh==='to-read'?'wish':'own',prog:sh==='read'?'done':sh==='currently-reading'?'doing':'todo',createdAt:Date.now()};
+          var y=parseInt(r['original publication year']||r['year published'],10);if(y>0)d.year=y;
+          var rt=parseInt(r['my rating'],10);if(rt>0)d.rating=rt;
+          var dr=(r['date read']||'').replace(/\//g,'-');if(/^\d{4}-\d{2}-\d{2}$/.test(dr))d.dEnd=dr;
+          var pg=parseInt(r['number of pages'],10);if(pg>0)d.pages=pg;if(r['publisher'])d.publisher=r['publisher'];
+          add.push(d);
+        });
+      }
+      var have={};items.forEach(function(i){have[nrm(i.cat+' '+i.title)]=1});
+      add=add.filter(function(d){var k=nrm(d.cat+' '+d.title);if(have[k])return false;have[k]=1;return true});
+      if(!add.length){log.textContent='Niente di nuovo da aggiungere (o file non riconosciuto).';return}
+      log.textContent='Aggiungo '+add.length+'\u2026';
+      for(var i=0;i<add.length;i+=10){await Promise.all(add.slice(i,i+10).map(function(d){return db.doc('pieces/'+newId()).set(d)}));log.textContent='Aggiunti '+Math.min(i+10,add.length)+' di '+add.length+'\u2026'}
+      log.textContent='Fatto: '+add.length+' nuovi elementi. Le copertine arrivano da sole.';
+    }catch(e){log.textContent='Non riesco a leggere il file.'}
+  }
   function loanReminder(){
     var late=items.filter(function(i){return i.loanTo&&i.loanDate&&(Date.now()-new Date(i.loanDate))/864e5>=30}).sort(function(a,b){return new Date(a.loanDate)-new Date(b.loanDate)});
     if(!late.length)return;var i=late[0],d=Math.floor((Date.now()-new Date(i.loanDate))/864e5);
@@ -930,7 +1066,7 @@
     row('Voto',it.rating?stars(it.rating):'');
     if(it.createdAt){var d=new Date(it.createdAt);row('Aggiunto il',d.getDate()+' '+MESI_L[d.getMonth()]+' '+d.getFullYear())}
     if(it.plays)row('Ascolti qui',it.plays+(it.plays===1?' volta':' volte'));
-    row('Dove',it.platform);row('Editore',it.publisher);row('Genere',it.genre);
+    row('Saga',it.saga);row('Dove',it.platform);row('Editore',it.publisher);row('Genere',it.genre);
     if(it.pages)row('Pagine',it.pages);
     if(it.cat==='serie'&&it.sSeason)row('Sei a','Stagione '+it.sSeason+(it.sEp?', episodio '+it.sEp:''));
     row('Condizione',it.cond);
@@ -943,6 +1079,10 @@
     b.appendChild(kv);
     if(it.note){b.appendChild(el('h5','','Le tue note'));var np=el('p','xnote',it.note);b.appendChild(np)}
     var lb=el('div','loanbox');b.appendChild(lb);loanBox(it,lb);
+    if(!PUB){var lk=el('button','pill','Copia link a questa scheda');lk.type='button';lk.onclick=async function(){
+      var r=await SB.from('shares').select('token').limit(1).catch(function(){return {}});var tk=r.data&&r.data[0]&&r.data[0].token;
+      if(!tk){lk.textContent='Prima crea la galleria pubblica (Strumenti)';return}
+      var u=location.origin+location.pathname+'?g='+tk+'&i='+encodeURIComponent(it.id);try{await navigator.clipboard.writeText(u);lk.textContent='Link copiato'}catch(e){lk.textContent=u}};b.appendChild(lk)}
     var ex=el('div');b.appendChild(ex);ex.appendChild(el('div','sub','Cerco altri dettagli\u2026'));
     $('hSheet').classList.add('on');$('hSheet').scrollTop=0;
     fetchDetails(it).then(function(o){
@@ -1018,7 +1158,7 @@
     cd:[['cond','Condizione','s'],['price','Prezzo pagato (\u20ac)','f'],['value','Valore stimato (\u20ac)','f']],
     vinili:[['cond','Condizione','s'],['price','Prezzo pagato (\u20ac)','f'],['value','Valore stimato (\u20ac)','f']]
   };
-  var XC=[['tags','Tag (separati da virgola)','g'],['dStart','Iniziato il','d'],['dEnd','Finito il','d'],['note','Note e recensione','a']];
+  var XC=[['saga','Saga o serie','t'],['tags','Tag (separati da virgola)','g'],['dStart','Iniziato il','d'],['dEnd','Finito il','d'],['note','Note e recensione','a']];
   var CONDS=['','Mint (M)','Near Mint (NM)','Very Good Plus (VG+)','Very Good (VG)','Good (G)','Poor'];
   function xDefs(cv){return (XF[cv]||[]).concat(XC)}
   function xFill(it){
@@ -1037,7 +1177,7 @@
     $('xBox').hidden=false;
     $('xBox').querySelector('summary').textContent=cv==='manga'?'Volumi, tag e note':cv==='libri'?'Pagine, tag e note':cv==='serie'?'Episodi, tag e note':(cv==='cd'||cv==='vinili')?'Condizione, valore e note':'Dettagli, tag e note';
   }
-  var XFORM=['pages','pageNow','publisher','genre','vTot','vOwn','vRead','sSeason','sEp','platform','cond','price','value','tags','dStart','dEnd','note'];
+  var XFORM=['saga','pages','pageNow','publisher','genre','vTot','vOwn','vRead','sSeason','sEp','platform','cond','price','value','tags','dStart','dEnd','note'];
   function xRead(data){
     var ds=xDefs(data.cat),keep={};
     ds.forEach(function(d){
@@ -2440,8 +2580,8 @@
     db.collection('pieces').onSnapshot(function(snap){
       clearTimeout(timer);ready=true;if(OFFLINE)showNote('Sei offline: puoi consultare la collezione, ma non modificarla.');
       items=snap.docs.map(function(d){return Object.assign({id:d.id},d.data())});
-      if(first){enter=true;first=false;render()}else{clearTimeout(rdT);rdT=setTimeout(render,items.length>150?700:120)}
-      if(!sweepOnce){sweepOnce=true;setTimeout(sweepCovers,2500);setTimeout(loanReminder,3500)}
+      if(first){enter=true;first=false;render();if(PUB){var pi=new URLSearchParams(location.search).get('i'),pit=pi&&items.filter(function(x){return x.id===pi})[0];if(pit)setTimeout(function(){openHold(pit)},900)}}else{clearTimeout(rdT);rdT=setTimeout(render,items.length>150?700:120)}
+      if(!sweepOnce){sweepOnce=true;setTimeout(sweepCovers,2500);setTimeout(loanReminder,3500);getKey('goals').then(function(v){if(v){try{localStorage.setItem('goals',v)}catch(e){}}}).catch(function(){});setTimeout(novitaAuto,7000)}
     },function(){clearTimeout(timer);ready=true;showNote('Non riesco a leggere la collezione salvata. Riprova più tardi.');render()});
   })();
 })();
