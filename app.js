@@ -520,7 +520,7 @@
     if(o.disc)obj.appendChild(o.disc);
     o.faces.forEach(function(f){obj.appendChild(f)});
     sc.appendChild(shadow);sc.appendChild(obj);
-    var avW=window.innerWidth*(o.disc?.62:.76),avH=window.innerHeight*.44;
+    var land=window.innerWidth>window.innerHeight&&window.innerHeight<520,avW=window.innerWidth*(land?.4:(o.disc?.62:.76)),avH=window.innerHeight*(land?.7:.44);
     H.s=Math.min(1.25,avW/o.W,avH/o.H);
     sc.style.transform='scale('+H.s+')';
     H.rx=-8;H.ry=-26;H.vx=0;H.vy=0;H.flip=0;H.ft=0;H.touched=false;H.out=false;H.t0=performance.now();H.dx=o.disc?o.W*.62:0;
@@ -846,12 +846,13 @@
     stages.forEach(function(s){s.dataset.sc=s._cat?s._cat.id:(s.id||'').replace('st-','');sceneIO.observe(s)});
   }
 
+  var COARSE=!!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches);
   /* parete di copertine dietro al titolo */
   function buildWall(){
     var h=document.getElementById('hero');if(!h)return;
     var old=document.getElementById('wall');if(old)old.remove();
     if(!items.length)return;
-    var pool=items.slice().sort(function(a,b){return (b.coverId?1:0)-(a.coverId?1:0)||((a.createdAt||0)-(b.createdAt||0))}).slice(0,24);
+    var pool=items.slice().sort(function(a,b){return (b.coverId?1:0)-(a.coverId?1:0)||((a.createdAt||0)-(b.createdAt||0))}).slice(0,COARSE?12:24);
     var w=el('div','wall');w.id='wall';w.setAttribute('aria-hidden','true');
     var layers=[el('div','wl l1'),el('div','wl l2'),el('div','wl l3')];layers.forEach(function(l){w.appendChild(l)});
     pool.forEach(function(it,i){
