@@ -1,2 +1,2 @@
 # scaffale
-Scaffale con le mi e librerie
+Scaffale con le mie librerie
