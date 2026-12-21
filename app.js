@@ -525,7 +525,7 @@
     sc.style.transform='scale('+H.s+')';
     H.rx=-8;H.ry=-26;H.vx=0;H.vy=0;H.flip=0;H.ft=0;H.touched=false;H.out=false;H.t0=performance.now();H.dx=o.disc?o.W*.62:0;
     H.tx=0;H.ty=0;H.tiltOn=false;H.pg=0;H.ryT=null;H.leaves=o.leaves||[];H.W=o.W;sc.style.transition='none';
-    $('hOpen').hidden=it.cat!=='libri';$('hPlay').hidden=!(it.cat==='cd'||it.cat==='vinili');hRoom.hidden=$('hPlay').hidden;$('hOpen').textContent='Sfoglia';
+    rxBtn(it);$('hOpen').hidden=it.cat!=='libri';$('hPlay').hidden=!(it.cat==='cd'||it.cat==='vinili');hRoom.hidden=$('hPlay').hidden;$('hOpen').textContent='Sfoglia';
     var tt=$('tt');tt.classList.remove('on');tt.classList.toggle('vin',it.cat==='vinili');
     $('hDisc').hidden=!o.disc;$('hDisc').textContent='Estrai il disco';
     $('ht').textContent=it.title;
@@ -710,7 +710,7 @@
   $('cancel').onclick=closeForm;
   $('ov').addEventListener('click',function(e){if(e.target===$('ov'))closeForm()});
   document.addEventListener('keydown',function(e){
-    if(e.key!=='Escape')return;if(room.open){closeRoom();return}
+    if(e.key!=='Escape')return;if(RX.open){closeRx();return}if(room.open){closeRoom();return}
     if(!$('cr').hidden){$('cr').hidden=true;return}
     if(!$('ov2').hidden)$('ov2').hidden=true;else if(!$('ov').hidden)closeForm();else if(!$('hold').hidden)closeHold();else if(!$('sp').hidden){$('sp').hidden=true;$('sBtn').setAttribute('aria-expanded','false')}
   });
@@ -1003,7 +1003,141 @@
     clearTimeout(room.tt);room.tt=setTimeout(function(){if(!room.open)room.el.hidden=true},500);
     if(SFX)SFX.whoosh(true);
   }
-  window.__scaffale={openRoom:openRoom,roomUpdate:roomUpdate,items:function(){return items}};
+  window.__scaffale={openRx:openRx,openRoom:openRoom,roomUpdate:roomUpdate,items:function(){return items}};
+  /* ---------- stanze 3D: biblioteca, scrivania, cinema, salotto ---------- */
+  var RX={el:null,w:null,open:false,item:null,px:0,py:0,tx:0,ty:0,raf:0,tt:0,desc:{},dust:[],cv:null,ctx:null,st:null};
+  var RXN={libri:'Biblioteca',manga:'Scrivania',film:'Cinema',serie:'Salotto'};
+  function rxEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function rxBg(it){return it.coverId?'background-image:url(&quot;'+rxEsc(coverUrl(it.coverId)).replace(/&quot;/g,'%22')+'&quot;)':'background:'+colors(it).bg}
+  function rxHash(s){var h=0;s=String(s);for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return Math.abs(h)}
+  function rxList(cat){return items.filter(function(i){return i.cat===cat}).sort(function(a,b){return String(a.title).localeCompare(String(b.title),'it')})}
+  function rxBtn(it){hRoom2.hidden=!RXN[it.cat];if(RXN[it.cat])hRoom2.textContent=RXN[it.cat]}
+  function rxNoise(ms){
+    try{if(!SFX||!SFX.ready||!SFX.ready())return;var c=SFX.ctx,n=Math.floor(c.sampleRate*ms/1000),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);
+      for(var i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);
+      var s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();f.type='lowpass';f.frequency.value=3800;g.gain.value=.07;s.buffer=b;s.connect(f);f.connect(g);g.connect(SFX.mg||c.destination);s.start()}catch(e){}
+  }
+  function rxPlot(it,done){
+    if(RX.desc[it.id]!==undefined){done(RX.desc[it.id]);return}
+    var p;
+    if(it.cat==='libri')p=fetch('https://www.googleapis.com/books/v1/volumes?maxResults=1&langRestrict=it&q='+encodeURIComponent('intitle:'+it.title+(it.credit?'+inauthor:'+it.credit:''))).then(function(r){return r.json()}).then(function(d){var v=d.items&&d.items[0]&&d.items[0].volumeInfo;return v&&v.description||''});
+    else if(it.cat==='film'||it.cat==='serie')p=getKey('tmdb').then(function(k){if(!k)return '';var kind=it.cat==='film'?'movie':'tv',q={query:it.title,language:'it-IT'};if(it.year)q[kind==='movie'?'year':'first_air_date_year']=it.year;return tmReq('/search/'+kind,q).then(function(d){return d.results&&d.results[0]&&d.results[0].overview||''})});
+    else p=fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:'query($s:String){Media(search:$s,type:MANGA){description(asHtml:false)}}',variables:{s:it.title}})}).then(function(r){return r.json()}).then(function(d){return d.data&&d.data.Media&&d.data.Media.description||''});
+    p.then(function(t){t=String(t||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();if(t.length>360)t=t.slice(0,357).replace(/\s\S*$/,'')+'…';RX.desc[it.id]=t;done(t)}).catch(function(){RX.desc[it.id]='';done('')});
+  }
+  function rxBuild(it){
+    var L=rxList(it.cat),h='';
+    var cap='<div class="xcap"><div class="xey">'+RXN[it.cat]+'</div><h3 class="xti">'+rxEsc(it.title)+'</h3><div class="xin">'+rxEsc(infoLine(it))+'</div>'+(it.cat==='libri'?'':'<p class="xpl" id="xPlot"></p>')+'</div>';
+    var max=COARSE?5:8,th='';
+    if(it.cat!=='libri'){
+      var ix=Math.max(0,L.findIndex(function(i){return i.id===it.id})),st=Math.max(0,Math.min(ix-Math.floor(max/2),L.length-max));
+      th='<div class="xth">'+L.slice(st,st+max).map(function(i){return '<button type="button" class="xtb'+(i.id===it.id?' on':'')+'" data-id="'+i.id+'" aria-label="'+rxEsc(i.title)+'"><i style="'+rxBg(i)+'"></i><span>'+rxEsc(i.title)+'</span></button>'}).join('')+'</div>';
+    }
+    if(it.cat==='libri'){
+      var rows=[[],[],[]];L.slice(0,45).forEach(function(i,k){rows[k%3].push(i)});
+      h='<div class="xcol"><div class="lcase">'+rows.map(function(r){return '<div class="lrow">'+r.map(function(i){var q=rxHash(i.id);return '<button type="button" class="lsp'+(i.id===it.id?' on':'')+'" data-id="'+i.id+'" aria-label="'+rxEsc(i.title)+'" style="height:'+(40+q%28)+'px;width:'+(11+(q>>3)%12)+'px;background:'+colors(i).bg+'"><i>'+rxEsc(i.title)+'</i></button>'}).join('')+'</div>'}).join('')+'</div>'+
+        '<div class="lstage"><div class="lbook" id="lBook" tabindex="0" role="button" aria-label="Apri o chiudi il libro"><div class="lpgs"><div class="lpg"><div class="ltx"><b>Trama</b><p id="xPlot"></p><div class="lst">'+rxEsc(stars(it.rating))+'</div></div></div></div>'+
+        '<div class="lcv"><div class="lf" style="'+rxBg(it)+'">'+(it.coverId?'':'<span class="xnc">'+rxEsc(it.title)+'</span>')+'</div><div class="lb"><div class="lin"><h4>'+rxEsc(it.title)+'</h4><span>'+rxEsc(it.credit||'')+(it.year?' · '+it.year:'')+'</span><em>'+rxEsc((PROG[it.cat][it.prog==='doing'?1:(it.prog==='done'?2:0)])+(it.status==='wish'?' · Lista desideri':''))+'</em></div></div></div></div></div>'+
+        cap+'</div>';
+    }else if(it.cat==='manga'){
+      var q=rxHash(it.id),pos=[[(q%60)+10,20],[80-(q%50),30],[30,(q>>2)%50+20],[60,80-(q>>3)%40],[45,55]];
+      function pn(k,cls,extra){return '<div class="mp '+cls+'" style="--d:'+(k*.32)+'s"><i style="'+rxBg(it)+';background-size:'+(k?230+k*20:'cover')+(k?'%':'')+';background-position:'+(k?pos[k][0]+'% '+pos[k][1]+'%':'center top')+'"></i>'+(extra||'')+'</div>'}
+      h='<div class="xcol"><div class="mspread" id="mSp"><div class="mpl">'+pn(0,'p1','<s class="mspd"></s>')+pn(2,'p2')+pn(1,'p3','<b class="mfx">ドン!</b>')+pn(4,'p4')+pn(3,'p5','<b class="mfx b">ゴゴゴ</b>')+'</div><div class="mpr"><div class="mcv" style="'+rxBg(it)+'">'+(it.coverId?'':'<span class="xnc">'+rxEsc(it.title)+'</span>')+'</div><div class="mob"><span>'+rxEsc(it.title)+'</span></div></div></div>'+cap+th+'</div>';
+    }else if(it.cat==='film'){
+      h='<div class="xcol"><div class="cscr"><div class="cbl" style="'+rxBg(it)+'"></div><div class="cps" style="'+rxBg(it)+'">'+(it.coverId?'':'<span class="xnc">'+rxEsc(it.title)+'</span>')+'</div><div class="cgl"></div></div>'+cap+th+'</div>'+
+        '<div class="ccur l"></div><div class="ccur r"></div>';
+    }else{
+      var ix2=Math.max(0,L.findIndex(function(i){return i.id===it.id}));
+      h='<div class="xcol"><div class="tvw"><div class="tv"><div class="tvs"><div class="tvi" style="'+rxBg(it)+'">'+(it.coverId?'':'<span class="xnc">'+rxEsc(it.title)+'</span>')+'</div><canvas class="tvn" id="tvN" width="80" height="60"></canvas><div class="tvo">CH '+String(ix2+1).padStart(2,'0')+'</div><div class="tvg"></div></div>'+
+        '<div class="tvk"><button type="button" class="tvb" id="tvP" aria-label="Canale precedente">CH−</button><button type="button" class="tvb" id="tvM" aria-label="Canale successivo">CH+</button><i class="tvl"></i></div></div></div>'+cap+th+'</div>';
+    }
+    return h;
+  }
+  function rxMake(){
+    var R=el('div','xr');R.id='xr';R.hidden=true;R.setAttribute('role','dialog');R.setAttribute('aria-modal','true');
+    R.innerHTML='<div class="xbg"></div><canvas class="xdust" id="xDust"></canvas><div class="xwd" id="xWd"></div><button type="button" class="rx" id="xX" aria-label="Esci dalla stanza">\u2039 Esci</button>';
+    document.body.appendChild(R);RX.el=R;RX.w=R.querySelector('#xWd');RX.cv=R.querySelector('#xDust');RX.ctx=RX.cv.getContext('2d');
+    R.querySelector('#xX').onclick=closeRx;
+    R.addEventListener('pointermove',function(e){RX.tx=(e.clientX/innerWidth-.5)*2;RX.ty=(e.clientY/innerHeight-.5)*2});
+    R.addEventListener('click',function(e){
+      var t=e.target.closest&&e.target.closest('[data-id]');
+      if(t){var n=items.filter(function(i){return i.id===t.getAttribute('data-id')})[0];if(n&&n.id!==RX.item.id)rxSwitch(n,'tick');return}
+      var bk=e.target.closest&&e.target.closest('#lBook');if(bk){bk.classList.toggle('open');if(SFX){SFX.page();buzz(8)}return}
+      var ms=e.target.closest&&e.target.closest('#mSp');if(ms){ms.classList.remove('go');void ms.offsetWidth;ms.classList.add('go');if(SFX){SFX.page();buzz(8)}return}
+      if(e.target.closest&&e.target.closest('#tvM'))rxChan(1);else if(e.target.closest&&e.target.closest('#tvP'))rxChan(-1);
+    });
+    R.addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&e.target.id==='lBook'){e.preventDefault();e.target.classList.toggle('open')}});
+    try{window.addEventListener('deviceorientation',function(e){if(RX.open&&COARSE&&e.gamma!=null){RX.tx=Math.max(-1,Math.min(1,e.gamma/25));RX.ty=Math.max(-1,Math.min(1,(e.beta-50)/25))}})}catch(e){}
+  }
+  function rxChan(d){
+    var L=rxList('serie');if(L.length<2)return;
+    var ix=L.findIndex(function(i){return i.id===RX.item.id});rxSwitch(L[(ix+d+L.length)%L.length],'static');
+  }
+  function rxStatic(){
+    var c=document.getElementById('tvN');if(!c)return;c.classList.add('on');var g=c.getContext('2d'),t0=performance.now();
+    (function f(){var n=performance.now()-t0;if(n>520){c.classList.remove('on');return}var im=g.createImageData(80,60),d=im.data;for(var i=0;i<d.length;i+=4){var v=Math.random()*255;d[i]=d[i+1]=d[i+2]=v;d[i+3]=255}g.putImageData(im,0,0);requestAnimationFrame(f)})();
+  }
+  function rxSwitch(it,how){
+    RX.item=it;activeId[it.cat]=it.id;
+    var w=RX.w;
+    if(how==='static'&&document.getElementById('tvN')){
+      rxFill(it,true);rxStatic();rxNoise(520);buzz(12);return;
+    }
+    w.classList.add('swap');
+    setTimeout(function(){rxFill(it,false);w.classList.remove('swap')},170);
+    if(SFX){if(it.cat==='libri')SFX.page();else SFX.tick()}buzz(8);
+  }
+  function rxFill(it,keepTv){
+    RX.el.className='xr in x-'+it.cat+(RX.el.classList.contains('fx')?' fx':'');
+    RX.w.innerHTML=rxBuild(it);setAmb(RX.el,it);
+    rxPlot(it,function(t){if(RX.item&&RX.item.id!==it.id)return;var p=document.getElementById('xPlot');if(p)p.textContent=t||(it.cat==='libri'?'Nessuna trama trovata online per questo libro.':'')});
+    var mp=document.getElementById('mSp');if(mp)requestAnimationFrame(function(){mp.classList.add('go')});
+    var bk=document.getElementById('lBook');if(bk&&!reduce)setTimeout(function(){if(RX.open&&RX.item.id===it.id)bk.classList.add('open')},900);
+    if(RX.dustOn!==it.cat)rxDustInit(it.cat);
+  }
+  function rxDustInit(cat){
+    RX.dustOn=cat;RX.dust=[];var n=(cat==='libri'||cat==='film')?(COARSE?22:46):0;
+    for(var i=0;i<n;i++)RX.dust.push({x:Math.random(),y:Math.random(),r:.6+Math.random()*1.6,a:.15+Math.random()*.45,vx:(Math.random()-.5)*.012,vy:-.004-Math.random()*.01,p:Math.random()*6});
+  }
+  function rxLoop(t){
+    if(!RX.open)return;
+    RX.px+=(RX.tx-RX.px)*.07;RX.py+=(RX.ty-RX.py)*.07;
+    RX.el.style.setProperty('--px',RX.px.toFixed(3));RX.el.style.setProperty('--py',RX.py.toFixed(3));
+    var c=RX.cv,W=innerWidth,H=innerHeight;if(c.width!==W||c.height!==H){c.width=W;c.height=H}
+    var g=RX.ctx;g.clearRect(0,0,W,H);
+    if(RX.dust.length&&!reduce){
+      var cat=RX.item.cat;
+      RX.dust.forEach(function(d){
+        d.x+=d.vx+Math.sin(t/2200+d.p)*.0006;d.y+=d.vy;if(d.y<0)d.y=1;if(d.x<0)d.x=1;if(d.x>1)d.x=0;
+        var X,Y;
+        if(cat==='film'){Y=H*(.15+d.y*.8);var k=(Y/H-.1)/.9;X=W*(.5+(d.x-.5)*(.1+.85*(1-k)))}
+        else{X=W*(.45+d.x*.55);Y=H*d.y*.8}
+        var tw=.6+.4*Math.sin(t/700+d.p*3);g.globalAlpha=d.a*tw;g.fillStyle=cat==='film'?'#fff3d0':'#ffe2a8';g.beginPath();g.arc(X,Y,d.r,0,6.283);g.fill();
+      });
+    }
+    RX.raf=requestAnimationFrame(rxLoop);
+  }
+  function openRx(it){
+    it=it||RX.item;if(!it||!RXN[it.cat])return;
+    if(!RX.el)rxMake();
+    RX.item=it;activeId[it.cat]=it.id;RX.dustOn=null;
+    RX.el.hidden=false;RX.el.classList.remove('in');RX.el.classList.toggle('fx',fxOn);
+    document.documentElement.classList.add('inroom');
+    RX.open=true;rxFill(it);RX.el.classList.remove('in');void RX.el.offsetWidth;requestAnimationFrame(function(){RX.el.classList.add('in')});
+    if(it.cat==='serie')setTimeout(function(){rxStatic();rxNoise(520)},350);
+    cancelAnimationFrame(RX.raf);RX.raf=requestAnimationFrame(rxLoop);
+    if(SFX){SFX.whoosh(false);setTimeout(SFX.thud,650)}buzz(20);
+    try{RX.el.querySelector('#xX').focus()}catch(e){}
+  }
+  function closeRx(){
+    if(!RX.open)return;RX.open=false;cancelAnimationFrame(RX.raf);
+    RX.el.classList.remove('in');document.documentElement.classList.remove('inroom');
+    clearTimeout(RX.tt);RX.tt=setTimeout(function(){if(!RX.open){RX.el.hidden=true;RX.w.innerHTML=''}},500);
+    if(SFX)SFX.whoosh(true);
+  }
+  var hRoom2=el('button','pill','Stanza');hRoom2.type='button';hRoom2.id='hRoom2';hRoom2.hidden=true;
+  hRoom2.onclick=function(){if(holdItem)openRx(holdItem)};
+  $('hInfo').parentNode.insertBefore(hRoom2,$('hInfo'));
   var hRoom=el('button','pill','Sala d\u2019ascolto');hRoom.type='button';hRoom.id='hRoom';hRoom.hidden=true;
   hRoom.onclick=function(){if(holdItem)openRoom(holdItem)};
   $('hInfo').parentNode.insertBefore(hRoom,$('hInfo'));
@@ -1596,7 +1730,7 @@
     }
     await pages('/rated/movies','film',true);await pages('/rated/tv','serie',true);
     await pages('/watchlist/movies','film',false);await pages('/watchlist/tv','serie',false);
-    return {list:Object.keys(out).map(function(k){return out[k]}),skipped:0,who:acc.username||''};
+    return {list:Object.keys(out).map(function(k){return out[k]}),skipped:0,who:acc.username||'',acc:acc.id};
   }
   /* unisce senza mai cancellare: crea i nuovi, completa i vuoti degli esistenti */
   async function syApply(list){
@@ -1627,12 +1761,139 @@
     if(jobs.length)setTimeout(sweepCovers,800);
     return {made:made,upd:upd,same:same};
   }
+  /* ---------- invio da Scaffale verso Discogs / TMDB (con anteprima e conferma) ---------- */
+  function syHas(list,it,needRated){
+    var nt=nrm(it.title),nc=nrm(it.credit||'');
+    return list.some(function(r){
+      if(r.cat!==it.cat||nrm(r.title)!==nt)return false;
+      if(it.cat==='cd'||it.cat==='vinili'){var rc=nrm(r.credit||'');return !nc||!rc||rc===nc||rc.indexOf(nc)>=0||nc.indexOf(rc)>=0}
+      if(it.year&&r.year&&it.year!==r.year)return false;
+      return needRated?r.rating>0:true;
+    });
+  }
+  var SY_MAX=50;
+  async function syPlanD(remote,say){
+    var tk=await getKey('discogs'),q='&token='+encodeURIComponent(tk),out=[];
+    var miss=items.filter(function(i){return (i.cat==='cd'||i.cat==='vinili')&&!syHas(remote.list,i)});
+    var todo=miss.slice(0,SY_MAX);
+    for(var k=0;k<todo.length;k++){
+      var i=todo[k];say('Discogs: cerco “'+i.title+'” ('+(k+1)+' di '+todo.length+')…');
+      var pick=null;
+      try{
+        var d=await syGet('https://api.discogs.com/database/search?type=release&per_page=10&format='+(i.cat==='vinili'?'Vinyl':'CD')+'&artist='+encodeURIComponent(i.credit||'')+'&release_title='+encodeURIComponent(i.title)+q,null,say);
+        var ok=(d.results||[]).filter(function(r){var m=String(r.title||'').split(' - '),t=m.slice(1).join(' - ')||m[0];return nrm(t)===nrm(i.title)});
+        pick=ok.filter(function(r){return i.year&&+r.year===i.year})[0]||ok[0]||null;
+      }catch(e){if(e.status===401)throw e}
+      out.push({it:i,action:i.status==='wish'?'wish':'own',rid:pick&&pick.id,ok:!!pick,
+        detail:pick?[pick.year,pick.country,(pick.label||[])[0],(pick.format||[]).slice(0,2).join(' ')].filter(Boolean).join(' · '):'non trovato su Discogs'});
+      await syWait(1100);
+    }
+    return {rows:out,extra:miss.length-todo.length,skipped:0};
+  }
+  async function syPlanT(remote,say){
+    var out=[],skipped=0,miss=items.filter(function(i){
+      if(i.cat!=='film'&&i.cat!=='serie')return false;
+      var own=i.status!=='wish';
+      if(own&&!i.rating){return false}
+      return !syHas(remote.list,i,own);
+    });
+    items.forEach(function(i){if((i.cat==='film'||i.cat==='serie')&&i.status!=='wish'&&!i.rating&&!syHas(remote.list,i,false))skipped++});
+    var todo=miss.slice(0,SY_MAX);
+    for(var k=0;k<todo.length;k++){
+      var i=todo[k],kind=i.cat==='film'?'movie':'tv',pick=null;
+      say('TMDB: cerco “'+i.title+'” ('+(k+1)+' di '+todo.length+')…');
+      try{
+        var p={query:i.title,language:'it-IT'};if(i.year)p[kind==='movie'?'year':'first_air_date_year']=i.year;
+        var d=await tmReq('/search/'+kind,p);
+        var ok=(d.results||[]).filter(function(r){return nrm(r.title||r.name)===nrm(i.title)||nrm(r.original_title||r.original_name)===nrm(i.title)});
+        pick=ok[0]||(i.year&&d.results&&d.results.length===1?d.results[0]:null);
+      }catch(e){if(e.status===401)throw e}
+      var own=i.status!=='wish';
+      out.push({it:i,action:own?'rate':'wish',rid:pick&&pick.id,kind:kind,ok:!!pick,
+        detail:pick?[yr(pick.release_date||pick.first_air_date),pick.title||pick.name].filter(Boolean).join(' · '):'non trovato su TMDB'});
+    }
+    return {rows:out,extra:miss.length-todo.length,skipped:skipped};
+  }
+  function syWhat(c,name){
+    if(name==='Discogs')return c.action==='wish'?'in lista desideri':'nella collezione'+(c.it.rating?' con voto '+c.it.rating+'/5':'');
+    return c.action==='wish'?'nella watchlist':'voto '+(c.it.rating*2)+'/10';
+  }
+  async function syPush(name){
+    SY.busy=true;SY.ui.ov.querySelectorAll('button').forEach(function(b){b.disabled=true});
+    try{
+      sySay(name+': leggo cosa hai già sul servizio…');
+      var remote=await (name==='Discogs'?syDiscogs:syTmdb)(sySay);
+      var plan=await (name==='Discogs'?syPlanD:syPlanT)(remote,sySay);
+      SY.busy=false;SY.ui.ov.querySelectorAll('button').forEach(function(b){b.disabled=false});
+      if(!plan.rows.length){sySay(name+': non manca niente'+(plan.skipped?' ('+plan.skipped+' visti senza voto non si possono inviare a TMDB)':'')+'.');return}
+      syReview(name,remote,plan);
+    }catch(e){
+      SY.busy=false;SY.ui.ov.querySelectorAll('button').forEach(function(b){b.disabled=false});
+      sySay(e&&e.status===401?name+' non ha accettato la chiave: rimettila e riprova.':name+': non sono riuscito a leggere i dati ('+(e&&e.message||'errore')+').');
+    }
+  }
+  function syReview(name,remote,plan){
+    var u=SY.ui;u.rd.parentNode.hidden=true;u.rt.parentNode.hidden=true;
+    var box=el('div','syrev');box.id='syRev';
+    box.appendChild(el('b',null,'Da inviare a '+name+': scegli cosa mandare'));
+    var ul=el('div','sylist');
+    plan.rows.forEach(function(c){
+      var l=el('label','syit');var cb=document.createElement('input');cb.type='checkbox';cb.checked=c.ok;cb.disabled=!c.ok;c.cb=cb;
+      var t=el('span');t.appendChild(el('b',null,c.it.title+(c.it.credit?' — '+c.it.credit:'')+(c.it.year?' ('+c.it.year+')':'')));
+      t.appendChild(el('small',null,c.ok?syWhat(c,name)+' · '+c.detail:c.detail));
+      l.appendChild(cb);l.appendChild(t);ul.appendChild(l);
+    });
+    box.appendChild(ul);
+    var note=[];if(plan.extra>0)note.push('Altri '+plan.extra+' dopo: rifai l’invio per mandarli.');if(plan.skipped)note.push(plan.skipped+' visti senza voto restano fuori: TMDB non ha “visto” senza un voto.');
+    if(name==='Discogs')note.push('Se ci sono più edizioni, scelgo la prima corrispondente: controlla anno ed etichetta.');
+    if(note.length)box.appendChild(el('p','st2',note.join(' ')));
+    var ac=el('div','acts');
+    var no=el('button','btn','Annulla');no.type='button';
+    var go=el('button','btn p','Invia');go.type='button';
+    function cnt(){var n=plan.rows.filter(function(c){return c.cb.checked}).length;go.textContent='Invia '+n;go.disabled=!n}
+    ul.addEventListener('change',cnt);cnt();
+    function close(){box.remove();u.rd.parentNode.hidden=false;u.rt.parentNode.hidden=false}
+    no.onclick=function(){close();sySay('')};
+    go.onclick=async function(){
+      var sel=plan.rows.filter(function(c){return c.cb.checked});
+      SY.busy=true;go.disabled=true;no.disabled=true;ul.querySelectorAll('input').forEach(function(x){x.disabled=true});
+      var ok=0,bad=0;
+      for(var k=0;k<sel.length;k++){
+        var c=sel[k];sySay(name+': invio '+(k+1)+' di '+sel.length+'…');
+        try{
+          if(name==='Discogs')await syWriteD(remote,c,sySay);else await syWriteT(remote,c);
+          ok++;
+        }catch(e){bad++;if(e&&e.status===401)break}
+        if(name==='Discogs')await syWait(1100);
+      }
+      SY.busy=false;close();
+      sySay(name+': inviati '+ok+(bad?', non riusciti '+bad:'')+'.');
+    };
+    ac.appendChild(no);ac.appendChild(go);box.appendChild(ac);
+    u.lg.parentNode.insertBefore(box,u.lg);
+  }
+  async function syWriteD(remote,c,say){
+    var tk=await getKey('discogs'),q='?token='+encodeURIComponent(tk),base='https://api.discogs.com/users/'+encodeURIComponent(remote.who);
+    if(c.action==='wish'){
+      await syGet(base+'/wants/'+c.rid+q,{method:'PUT'},say);return;
+    }
+    var r=await syGet(base+'/collection/folders/1/releases/'+c.rid+q,{method:'POST'},say);
+    if(c.it.rating&&r&&r.instance_id){
+      await syWait(1100);
+      await syGet(base+'/collection/folders/1/releases/'+c.rid+'/instances/'+r.instance_id+q,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({rating:c.it.rating})},say);
+    }
+  }
+  async function syWriteT(remote,c){
+    var sid=await getKey('tmdb_session');
+    if(c.action==='wish')await tmReq('/account/'+remote.acc+'/watchlist',{session_id:sid},'POST',{media_type:c.kind,media_id:c.rid,watchlist:true});
+    else await tmReq('/'+c.kind+'/'+c.rid+'/rating',{session_id:sid},'POST',{value:c.it.rating*2});
+  }
   function syOpen(){
     if(!SY.ui){
       var ov=el('div','ov');ov.id='sy';ov.hidden=true;
       var card=el('div','card');card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');card.id='syCard';
       card.appendChild(el('h3',null,'Sincronizza'));
-      card.appendChild(el('p','st2','Porto qui la tua collezione Discogs e i tuoi film e serie TMDB. Non cancello mai nulla: aggiungo ciò che manca e completo i campi vuoti.'));
+      card.appendChild(el('p','st2','Importo da Discogs e TMDB, oppure invio a loro ciò che manca (con anteprima). Non cancello mai nulla, né qui né sui servizi.'));
       function row(id,t,d){var r=el('div','syrow');r.appendChild(el('b',null,t));r.appendChild(el('span','st2',d));var a=el('div','lkrow');a.id=id;r.appendChild(a);card.appendChild(r);return a}
       var rd=row('syD','Discogs','CD e vinili della collezione e della lista dei desideri.');
       var rt=row('syT','TMDB','Film e serie che hai votato (Visti) e quelli da vedere.');
@@ -1655,8 +1916,10 @@
       if(!dk){var t=prompt('Incolla il tuo token personale Discogs (discogs.com > Settings > Developers > Generate token). Lo salvo nel tuo account, così vale su tutti i dispositivi.');if(!t)return;await setKey('discogs',t.trim())}
       syRun('Discogs',syDiscogs);
     });
+    if(dk)syBtn(u.rd,'Invia a Discogs…',function(){syPush('Discogs')});
     if(ts){
       syBtn(u.rt,'Sincronizza TMDB',function(){syRun('TMDB',syTmdb)});
+      syBtn(u.rt,'Invia a TMDB…',function(){syPush('TMDB')});
       syBtn(u.rt,'Scollega',async function(){await setKey('tmdb_session','');KEYS.tmdb_session=null;localStorage.removeItem('k_tmdb_session');try{await SB.from('user_keys').delete().eq('name','tmdb_session')}catch(e){}syDraw()},'g');
     }else if(SY.tmTok){
       var a=el('a','btn','1. Autorizza su TMDB');a.href='https://www.themoviedb.org/authenticate/'+SY.tmTok;a.target='_blank';a.rel='noopener';a.style.textDecoration='none';u.rt.appendChild(a);
