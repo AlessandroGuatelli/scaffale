@@ -148,6 +148,8 @@ h1{position:relative;margin:18px 0 0;font-family:'Instrument Serif',Georgia,seri
 <div class="hold" id="hold" hidden>
   <button class="hx" type="button" id="hx" aria-label="Rimetti a posto">✕</button>
   <div class="htxt"><b id="ht"></b><span id="hs"></span></div>
+  <div class="hq" id="hq"></div>
+  <button class="hnv l" type="button" id="hPrev" aria-label="Precedente">‹</button><button class="hnv r" type="button" id="hNext" aria-label="Successivo">›</button>
   <div class="scene" id="scene"><div class="sc" id="sc"></div><div class="glare" id="glare"></div></div>
   <div class="tt" id="tt"><div class="plat"><div class="pd"><div class="pl"></div></div><div class="arm"></div></div><div class="eq" id="eq"></div></div>
   <div class="hint">Trascina per ruotare</div>
@@ -702,7 +704,7 @@ button,.pill,.it,.stat,a{touch-action:manipulation}
 .syrow .btn{min-height:38px;padding:0 14px;font-size:13px}
 #syLog{min-height:20px}
 @media (max-width:420px){.top .pill.ic{width:38px}.top .tr{gap:4px}}
-@media (max-width:380px){.top .pill.ic{width:34px}.top .tr{gap:3px}#addBtn{font-size:0;padding:0;width:38px}#addBtn::before{content:"+";font-size:22px;line-height:1}}
+@media (max-width:440px){.top .pill.ic{width:34px}.top .tr{gap:3px}#addBtn{font-size:0;padding:0;width:38px}#addBtn::before{content:"+";font-size:22px;line-height:1}}
 </style>
 <style>
 .syrev{display:flex;flex-direction:column;gap:8px}
@@ -816,6 +818,38 @@ button,.pill,.it,.stat,a{touch-action:manipulation}
 }
 html[data-theme=light] .xr{color:#F2E8D5}
 @media (prefers-reduced-motion:reduce){.xr *{animation:none!important}}
+</style>
+<style>
+/* v8: vista 2D leggera */
+.s2d{min-height:0;justify-content:flex-start;padding:calc(env(safe-area-inset-top) + 76px) clamp(12px,3vw,32px) 28px;gap:14px;scroll-snap-align:none}
+.s2d+.s2d{padding-top:calc(env(safe-area-inset-top) + 76px)}
+.s2d{scroll-margin-top:0}.s2d::before{content:'';display:block;height:0}.s2d .shead{text-align:left}
+.g2d{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(var(--iw) * .6),1fr));gap:16px 12px;align-items:start}
+.g2{position:relative;background:none;border:0;padding:0;color:inherit;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:6px;content-visibility:auto;contain-intrinsic-size:auto 220px;-webkit-tap-highlight-color:transparent}
+.g2 .cv{aspect-ratio:var(--ar);border:1.5px solid rgba(255,255,255,.2);box-shadow:0 8px 16px -10px rgba(0,0,0,.8);transition:transform .15s}
+.g2:active .cv,.g2:hover .cv{transform:translateY(-3px)}
+.g2.wish .cv{border-style:dashed;border-color:rgba(255,255,255,.5)}
+.g2t{font-size:12px;line-height:1.25;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.g2m{grid-column:1/-1;justify-self:center;margin-top:6px}
+.g2d .ghost{grid-column:1/-1;justify-self:center}
+.v2d .atm,.v2d .bgword{display:none}
+#vistaBtn{font-size:12px;font-weight:700;min-width:44px}
+#vistaBtn{width:auto}@media (max-width:440px){#vistaBtn{min-width:34px;padding:0 6px}}
+</style>
+<style>
+/* v9: dettaglio migliorato */
+.hq{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;align-items:center;padding:2px 14px 0;position:relative;z-index:3}
+.hq .st{display:flex;gap:0}
+.hq .st button{background:none;border:0;padding:0 3px;min-height:36px;min-width:30px;font-size:22px;line-height:1;color:var(--mute);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.hq .st button.on{color:#F2C46D}
+.hq .pg{display:flex;gap:4px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:999px;padding:3px}
+.hq .pg button{background:none;border:0;border-radius:999px;min-height:30px;padding:0 11px;font-size:12.5px;font-weight:600;color:var(--mute);cursor:pointer}
+.hq .pg button.on{background:var(--ink);color:#0D0D0F}
+.hnv{position:absolute;z-index:3;top:50%;transform:translateY(-50%);width:44px;height:64px;border-radius:14px;border:1.5px solid var(--line);background:rgba(13,13,15,.45);color:var(--ink);font-size:28px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.hnv.l{left:8px}.hnv.r{right:8px}
+.hnv:disabled{opacity:.25;cursor:default}
+@media (max-width:520px){.hnv{width:34px;height:52px;font-size:24px;border-radius:12px}.hnv.l{left:4px}.hnv.r{right:4px}}
+@media (max-height:520px){.hq{display:none}}
 </style>
 <script src="app.js"></script>
 </body>

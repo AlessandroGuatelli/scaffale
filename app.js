@@ -347,12 +347,47 @@
     var b=st._its[i];if(!b)return;
     st._flow.scrollTo({left:b.offsetLeft+b.offsetWidth/2-st._flow.clientWidth/2,behavior:reduce?'auto':'smooth'});
   }
+  function is2d(){var v=null;try{v=localStorage.getItem('vista')}catch(e){}return v?v==='2d':items.length>150}
+  function setVista(v){try{localStorage.setItem('vista',v)}catch(e){}document.documentElement.classList.toggle('v2d',v==='2d');var b=$('vistaBtn');if(b){b.textContent=v==='2d'?'3D':'2D';b.title=v==='2d'?'Passa agli scaffali 3D':'Passa alla griglia 2D leggera';b.setAttribute('aria-label',b.title)}render()}
+  function buildGrid(c,list,wrap){
+    var st=el('section','stage s2d');st.id='st-'+c.id;
+    st.style.setProperty('--iw',c.iw);st.style.setProperty('--ar',c.ratio);
+    var all=items.filter(function(i){return i.cat===c.id}),dn=all.filter(function(i){return i.prog==='done'}).length;
+    st.appendChild(el('div','shead rv',c.name+' · '+list.length+(list.length===1?' oggetto':' oggetti')+(dn?' · '+dn+' '+PROG[c.id][2].toLowerCase():'')));
+    st._cat=c;st._flow=null;st._list=list;st._its=[];st._act=-1;
+    var g=el('div','g2d');st.appendChild(g);
+    if(!list.length){
+      var e=el('button','ghost','+');e.type='button';e.setAttribute('aria-label','Aggiungi a '+c.name);e.onclick=function(){openForm(null,c.id)};if(!ready)e.disabled=true;g.appendChild(e);
+    }else{
+      var shown=0,STEP=60,more=null;
+      var add=function(){
+        var end=Math.min(list.length,shown+STEP);
+        for(var i=shown;i<end;i++)(function(it){
+          var b=el('button','g2'+(it.status==='wish'?' wish':''));b.type='button';
+          b.setAttribute('aria-label',it.title+(it.credit?', '+it.credit:''));
+          var cv=coverNode(it);b.appendChild(cv);
+          var im=cv.querySelector('img');if(im)im.loading='lazy';
+          b.appendChild(el('span','g2t',it.title));
+          if(it.status==='wish')b.appendChild(el('span','badge','Desideri'));
+          b.onclick=function(){activeId[c.id]=it.id;openHold(it,b)};
+          g.insertBefore(b,more);
+        })(list[i]);
+        shown=end;
+        if(more){more.hidden=shown>=list.length;more.textContent='Mostra altri ('+(list.length-shown)+')'}
+      };
+      more=el('button','pill g2m','Mostra altri');more.type='button';more.onclick=add;g.appendChild(more);
+      add();
+    }
+    wrap.appendChild(st);return st;
+  }
   function buildStages(){
     var wasEnter=enter;
     var wrap=$('stages');wrap.textContent='';stages=[];wrap.className=enter?'enter':'';
     var filtering=query.trim()||stf!=='all';
+    var g2=is2d();document.documentElement.classList.toggle('v2d',g2);var vbb=$('vistaBtn');if(vbb){vbb.textContent=g2?'3D':'2D';vbb.title=g2?'Passa agli scaffali 3D':'Passa alla griglia 2D leggera';vbb.setAttribute('aria-label',vbb.title)}
     CATS.forEach(function(c){
       var list=visible(c);
+      if(g2){stages.push(buildGrid(c,list,wrap));return}
       var st=el('section','stage');st.id='st-'+c.id;
       st.style.setProperty('--iw',c.iw);st.style.setProperty('--ar',c.ratio);
       var amb=el('div','amb');st.appendChild(amb);st.appendChild(el('div','atm atm-'+c.id));
@@ -393,7 +428,7 @@
       wrap.appendChild(st);stages.push(st);
     });
     stages.forEach(function(st){
-      if(!st._its.length)return;
+      if(!st._its.length||!st._flow)return;
       var idx=0,aid=activeId[st._cat.id];
       st._list.forEach(function(it,i){if(it.id===aid)idx=i});
       var b=st._its[idx];
@@ -532,6 +567,34 @@
     H.flip+=(H.ft-H.flip)*.12;
     applyH();H.raf=requestAnimationFrame(loop);
   }
+  function holdList(it){var c=cat(it.cat);return c?visible(c):[]}
+  function holdQuick(it){
+    var q=$('hq');q.textContent='';if(!it)return;
+    var st=el('div','st');st.setAttribute('role','group');st.setAttribute('aria-label','Voto');
+    for(var n=1;n<=5;n++)(function(n){var b=el('button',it.rating>=n?'on':'','\u2605');b.type='button';b.setAttribute('aria-label',n+' su 5');b.onclick=function(){holdSave({rating:it.rating===n?0:n})};st.appendChild(b)})(n);
+    q.appendChild(st);
+    if(PROG[it.cat]){
+      var pg=el('div','pg');pg.setAttribute('role','group');pg.setAttribute('aria-label','Progresso');
+      [['todo',0],['doing',1],['done',2]].forEach(function(p){var b=el('button',(it.prog||'todo')===p[0]?'on':'',PROG[it.cat][p[1]]);b.type='button';b.onclick=function(){holdSave({prog:p[0]})};pg.appendChild(b)});
+      q.appendChild(pg);
+    }
+  }
+  function holdSave(patch){
+    var it=holdItem;if(!it)return;Object.keys(patch).forEach(function(k){if(patch[k]===0&&k==='rating')delete it[k];else it[k]=patch[k]});
+    if(db&&it.id){try{db.doc('pieces/'+it.id).set(dataOf(it)).catch(function(){})}catch(e){}}
+    holdQuick(it);$('hs').textContent=infoLine(it);if(SFX&&SFX.tick){SFX.tick();buzz(8)}
+  }
+  function holdNav(d){
+    if(!holdItem)return;var L=holdList(holdItem),i=L.findIndex(function(x){return x.id===holdItem.id})+d;
+    if(i<0||i>=L.length)return;$('hSheet').classList.remove('on');openHold(L[i]);
+  }
+  function holdNavState(it){
+    var L=holdList(it),i=L.findIndex(function(x){return x.id===it.id});
+    $('hPrev').disabled=i<=0;$('hNext').disabled=i<0||i>=L.length-1;
+    $('hPrev').hidden=$('hNext').hidden=L.length<2;
+    var h=document.querySelector('#hold .hint');if(h)h.textContent='Trascina per ruotare'+(L.length>1&&i>=0?' \u00b7 '+(i+1)+' di '+L.length:'');
+  }
+  $('hPrev').onclick=function(){holdNav(-1)};$('hNext').onclick=function(){holdNav(1)};
   function openHold(it,src){
     if(!it)return;holdItem=it;clearTimeout(hct);$('hold').classList.remove('out');$('hSheet').classList.remove('on');
     var o=buildObj(it);
@@ -546,7 +609,7 @@
     sc.style.transform='scale('+H.s+')';
     H.rx=-8;H.ry=-26;H.vx=0;H.vy=0;H.flip=0;H.ft=0;H.touched=false;H.out=false;H.t0=performance.now();H.dx=o.disc?o.W*.62:0;
     H.tx=0;H.ty=0;H.tiltOn=false;H.pg=0;H.ryT=null;H.leaves=o.leaves||[];H.W=o.W;sc.style.transition='none';
-    rxBtn(it);$('hOpen').hidden=it.cat!=='libri';$('hPlay').hidden=!(it.cat==='cd'||it.cat==='vinili');hRoom.hidden=$('hPlay').hidden;$('hOpen').textContent='Sfoglia';
+    holdQuick(it);holdNavState(it);rxBtn(it);$('hOpen').hidden=it.cat!=='libri';$('hPlay').hidden=!(it.cat==='cd'||it.cat==='vinili');hRoom.hidden=$('hPlay').hidden;$('hOpen').textContent='Sfoglia';
     var tt=$('tt');tt.classList.remove('on');tt.classList.toggle('vin',it.cat==='vinili');
     $('hDisc').hidden=!o.disc;$('hDisc').textContent='Estrai il disco';
     $('ht').textContent=it.title;
@@ -731,6 +794,7 @@
   $('cancel').onclick=closeForm;
   $('ov').addEventListener('click',function(e){if(e.target===$('ov'))closeForm()});
   document.addEventListener('keydown',function(e){
+    if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&holdItem&&!RX.open&&!room.open&&$('ov').hidden&&$('ov2').hidden&&!/INPUT|SELECT|TEXTAREA/.test((document.activeElement||{}).tagName||'')){holdNav(e.key==='ArrowLeft'?-1:1);e.preventDefault();return}
     if(e.key!=='Escape')return;if(RX.open){closeRx();return}if(room.open){closeRoom();return}
     if(!$('cr').hidden){$('cr').hidden=true;return}
     if(!$('ov2').hidden)$('ov2').hidden=true;else if(!$('ov').hidden)closeForm();else if(!$('hold').hidden)closeHold();else if(!$('sp').hidden){$('sp').hidden=true;$('sBtn').setAttribute('aria-expanded','false')}
@@ -1681,7 +1745,7 @@
   function resetLook(){lKey='';lstat('');$('covSt').textContent='La copertina si cerca da sola. Se non la trovo, puoi caricarla tu.';$('sugg').hidden=true;$('sugg').textContent='';updCov()}
 
   function showNote(t){var n=$('note');n.textContent=t;n.hidden=false}
-  var rt;window.addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(function(){stages.forEach(function(s){if(s._its.length)updateFlow(s)})},120)});
+  var rt;window.addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(function(){stages.forEach(function(s){if(s._its.length&&s._flow)updateFlow(s)})},120)});
   render();
   var timer=setTimeout(function(){ready=true;render()},10000);
   /* ---------- sincronizzazione Discogs / TMDB (da servizio a Scaffale) ---------- */
@@ -2055,7 +2119,7 @@
     }catch(e){db=null}
     await SPREADY;$('look').hidden=false;
     if(localStorage.getItem('sp_new')){localStorage.removeItem('sp_new');showNote('Spotify collegato. Apri un disco e tocca Riproduci su Spotify.')}
-    var xb=el('button','pill ic');xb.type='button';xb.setAttribute('aria-label','Esci');xb.innerHTML=IC_EXIT;xb.onclick=async function(){await SB.auth.signOut();localStorage.removeItem('sp_tok');location.reload()};var syb=el('button','pill ic');syb.type='button';syb.id='syBtn';syb.setAttribute('aria-label','Sincronizza con Discogs e TMDB');syb.innerHTML=IC_SYNC;syb.onclick=syOpen;$('addBtn').parentNode.appendChild(syb);$('addBtn').parentNode.appendChild(xb);
+    var xb=el('button','pill ic');xb.type='button';xb.setAttribute('aria-label','Esci');xb.innerHTML=IC_EXIT;xb.onclick=async function(){await SB.auth.signOut();localStorage.removeItem('sp_tok');location.reload()};var vb=el('button','pill ic');vb.id='vistaBtn';vb.type='button';vb.onclick=function(){setVista(is2d()?'3d':'2d')};vb.textContent=is2d()?'3D':'2D';vb.title=is2d()?'Passa agli scaffali 3D':'Passa alla griglia 2D leggera';vb.setAttribute('aria-label',vb.title);$('addBtn').parentNode.appendChild(vb);var syb=el('button','pill ic');syb.type='button';syb.id='syBtn';syb.setAttribute('aria-label','Sincronizza con Discogs e TMDB');syb.innerHTML=IC_SYNC;syb.onclick=syOpen;$('addBtn').parentNode.appendChild(syb);$('addBtn').parentNode.appendChild(xb);
     if(!assets)$('coverBox').hidden=true;
     if(!db){clearTimeout(timer);ready=true;showNote('Non riesco a collegarmi al database. Ricarica la pagina.');render();return}
     var first=true,rdT=0;
