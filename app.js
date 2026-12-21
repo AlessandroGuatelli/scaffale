@@ -1833,7 +1833,7 @@
     }
   }
   function syReview(name,remote,plan){
-    var u=SY.ui;u.rd.parentNode.hidden=true;u.rt.parentNode.hidden=true;
+    var u=SY.ui;u.rd.parentNode.hidden=true;u.rt.parentNode.hidden=true;u.rl.parentNode.hidden=true;
     var box=el('div','syrev');box.id='syRev';
     box.appendChild(el('b',null,'Da inviare a '+name+': scegli cosa mandare'));
     var ul=el('div','sylist');
@@ -1852,7 +1852,7 @@
     var go=el('button','btn p','Invia');go.type='button';
     function cnt(){var n=plan.rows.filter(function(c){return c.cb.checked}).length;go.textContent='Invia '+n;go.disabled=!n}
     ul.addEventListener('change',cnt);cnt();
-    function close(){box.remove();u.rd.parentNode.hidden=false;u.rt.parentNode.hidden=false}
+    function close(){box.remove();u.rd.parentNode.hidden=false;u.rt.parentNode.hidden=false;u.rl.parentNode.hidden=false}
     no.onclick=function(){close();sySay('')};
     go.onclick=async function(){
       var sel=plan.rows.filter(function(c){return c.cb.checked});
@@ -1888,6 +1888,73 @@
     if(c.action==='wish')await tmReq('/account/'+remote.acc+'/watchlist',{session_id:sid},'POST',{media_type:c.kind,media_id:c.rid,watchlist:true});
     else await tmReq('/'+c.kind+'/'+c.rid+'/rating',{session_id:sid},'POST',{value:c.it.rating*2});
   }
+  /* ---------- Letterboxd: import dello zip dei dati, export CSV per il loro import ---------- */
+  function lbCsv(t){
+    t=String(t).replace(/^\uFEFF/,'');var rows=[],r=[],f='',q=false;
+    for(var i=0;i<t.length;i++){
+      var c=t[i];
+      if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+      else if(c==='"')q=true;
+      else if(c===','){r.push(f);f=''}
+      else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);f='';if(r.length>1||r[0]!=='')rows.push(r);r=[]}
+      else f+=c;
+    }
+    if(f!==''||r.length){r.push(f);rows.push(r)}
+    if(!rows.length)return [];
+    var hd=rows[0].map(function(x){return x.trim().toLowerCase()});
+    return rows.slice(1).map(function(x){var o={};hd.forEach(function(h,k){o[h]=x[k]});return o});
+  }
+  async function lbUnzip(buf,want){
+    var dv=new DataView(buf),u8=new Uint8Array(buf),e=-1,out={};
+    for(var i=u8.length-22;i>=Math.max(0,u8.length-65600);i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break}}
+    if(e<0)throw new Error('zip');
+    var n=dv.getUint16(e+10,true),p=dv.getUint32(e+16,true),dec=new TextDecoder();
+    for(var k=0;k<n;k++){
+      if(dv.getUint32(p,true)!==0x02014b50)break;
+      var m=dv.getUint16(p+10,true),cs=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),el=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
+      var name=dec.decode(u8.subarray(p+46,p+46+nl)),base=name.split('/').pop().toLowerCase();
+      p+=46+nl+el+cl;
+      if(want.indexOf(base)<0||name.slice(-1)==='/')continue;
+      var st=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true),data=u8.slice(st,st+cs),txt;
+      if(m===0)txt=dec.decode(data);
+      else if(m===8){
+        if(typeof DecompressionStream==='undefined')throw new Error('nodec');
+        txt=dec.decode(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+      }else continue;
+      out[(name.indexOf('/')>=0&&name.toLowerCase().indexOf('likes/')>=0?'likes_':'')+base]=txt;
+    }
+    return out;
+  }
+  async function syLetter(files,say){
+    var W=['ratings.csv','watched.csv','watchlist.csv'],txt={};
+    say('Letterboxd: leggo i file…');
+    for(var i=0;i<files.length;i++){
+      var f=files[i],nm=f.name.toLowerCase();
+      if(/\.zip$/.test(nm)){var z=await lbUnzip(await f.arrayBuffer(),W);Object.keys(z).forEach(function(k){txt[k]=z[k]})}
+      else if(W.indexOf(nm)>=0)txt[nm]=await f.text();
+    }
+    if(!txt['ratings.csv']&&!txt['watched.csv']&&!txt['watchlist.csv'])throw new Error('nofile');
+    var M={};
+    function put(row,patch){
+      var t=(row.name||'').trim();if(!t)return;
+      var y=yr(row.year),k=nrm(t)+'|'+(y||''),o=M[k]||(M[k]={cat:'film',title:t,credit:'',year:y,cover:null,status:'wish',prog:'todo',rating:0});
+      Object.keys(patch).forEach(function(x){o[x]=patch[x]});
+    }
+    lbCsv(txt['watchlist.csv']||'').forEach(function(r){var t=(r.name||'').trim(),k=nrm(t)+'|'+(yr(r.year)||'');if(!M[k])put(r,{status:'wish',prog:'todo'})});
+    lbCsv(txt['watched.csv']||'').forEach(function(r){put(r,{status:'own',prog:'done'})});
+    lbCsv(txt['ratings.csv']||'').forEach(function(r){var v=parseFloat(r.rating);put(r,{status:'own',prog:'done',rating:v>0?Math.max(1,Math.min(5,Math.round(v))):0})});
+    return {list:Object.keys(M).map(function(k){return M[k]}),skipped:0};
+  }
+  function lbDownload(name,text){
+    var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+text],{type:'text/csv;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500);
+  }
+  function lbExport(){
+    function q(s){s=String(s==null?'':s);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
+    var F=items.filter(function(i){return i.cat==='film'}),seen=F.filter(function(i){return i.status!=='wish'&&(i.prog==='done'||i.rating)}),wl=F.filter(function(i){return i.status==='wish'});
+    if(seen.length)lbDownload('letterboxd-film-visti.csv','Title,Year,Rating\n'+seen.map(function(i){return [q(i.title),i.year||'',i.rating||''].join(',')}).join('\n'));
+    if(wl.length)setTimeout(function(){lbDownload('letterboxd-watchlist.csv','Title,Year\n'+wl.map(function(i){return [q(i.title),i.year||''].join(',')}).join('\n'))},400);
+    sySay(seen.length||wl.length?'Letterboxd: scaricati '+(seen.length?'i '+seen.length+' film visti':'')+(seen.length&&wl.length?' e ':'')+(wl.length?'la watchlist ('+wl.length+')':'')+'. Caricali su letterboxd.com/import (per la watchlist spunta l’opzione “watchlist”).':'Letterboxd: non ho film da esportare.');
+  }
   function syOpen(){
     if(!SY.ui){
       var ov=el('div','ov');ov.id='sy';ov.hidden=true;
@@ -1897,13 +1964,14 @@
       function row(id,t,d){var r=el('div','syrow');r.appendChild(el('b',null,t));r.appendChild(el('span','st2',d));var a=el('div','lkrow');a.id=id;r.appendChild(a);card.appendChild(r);return a}
       var rd=row('syD','Discogs','CD e vinili della collezione e della lista dei desideri.');
       var rt=row('syT','TMDB','Film e serie che hai votato (Visti) e quelli da vedere.');
+      var rl=row('syL','Letterboxd','Importa lo zip dei tuoi dati (ratings, watched, watchlist) oppure esporta i film per il loro import.');
       var lg=el('p','st2');lg.id='syLog';lg.setAttribute('aria-live','polite');card.appendChild(lg);
       var ac=el('div','acts');var cl=el('button','btn','Chiudi');cl.type='button';cl.id='syX';ac.appendChild(cl);card.appendChild(ac);
       ov.appendChild(card);document.body.appendChild(ov);
       cl.onclick=function(){ov.hidden=true};
       ov.addEventListener('click',function(e){if(e.target===ov)ov.hidden=true});
       document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!ov.hidden&&!SY.busy)ov.hidden=true});
-      SY.ui={ov:ov,rd:rd,rt:rt,lg:lg};
+      SY.ui={ov:ov,rd:rd,rt:rt,rl:rl,lg:lg};
     }
     SY.ui.lg.textContent='';SY.ui.ov.hidden=false;syDraw();
   }
@@ -1911,6 +1979,11 @@
   function syBtn(box,txt,fn,cls){var b=el('button','btn'+(cls?' '+cls:''),txt);b.type='button';b.onclick=function(){if(SY.busy)return;fn(b)};box.appendChild(b);return b}
   async function syDraw(){
     var u=SY.ui;u.rd.textContent='';u.rt.textContent='';
+    u.rl.textContent='';
+    var fi=document.createElement('input');fi.type='file';fi.accept='.zip,.csv';fi.multiple=true;fi.hidden=true;fi.id='lbFile';u.rl.appendChild(fi);
+    fi.onchange=function(){var fl=[].slice.call(fi.files);fi.value='';if(fl.length)syRun('Letterboxd',function(say){return syLetter(fl,say)})};
+    syBtn(u.rl,'Importa zip Letterboxd',function(){fi.click()});
+    syBtn(u.rl,'Esporta per Letterboxd',lbExport);
     var dk=await getKey('discogs'),tk=await getKey('tmdb'),ts=await getKey('tmdb_session');
     syBtn(u.rd,dk?'Sincronizza Discogs':'Collega Discogs',async function(){
       if(!dk){var t=prompt('Incolla il tuo token personale Discogs (discogs.com > Settings > Developers > Generate token). Lo salvo nel tuo account, così vale su tutti i dispositivi.');if(!t)return;await setKey('discogs',t.trim())}
@@ -1949,7 +2022,7 @@
       sySay(name+': '+a.made+' nuovi, '+a.upd+' completati, '+a.same+' già presenti'+(r.skipped?' ('+r.skipped+' saltati: formato diverso da CD e vinile)':'')+'.');
     }catch(e){
       var m=e&&e.message||'';
-      sySay(m==='notoken'?'Manca la chiave: tocca il pulsante per inserirla.':(e&&e.status===401?name+' non ha accettato la chiave: rimettila e riprova.':(e&&e.status===404?name+': profilo o elenco non trovato.':name+': non sono riuscito a leggere i dati ('+(m||'errore')+'). Riprova tra poco.')));
+      sySay(m==='nofile'?'Non trovo ratings.csv, watched.csv o watchlist.csv: scegli lo zip di Letterboxd.':(m==='nodec'||m==='zip'?'Non riesco ad aprire lo zip: prova a estrarlo e scegliere i file .csv.':(m==='notoken'?'Manca la chiave: tocca il pulsante per inserirla.':(e&&e.status===401?name+' non ha accettato la chiave: rimettila e riprova.':(e&&e.status===404?name+': profilo o elenco non trovato.':name+': non sono riuscito a leggere i dati ('+(m||'errore')+'). Riprova tra poco.')))));
     }
     SY.busy=false;SY.ui.ov.querySelectorAll('button').forEach(function(b){b.disabled=false});
   }
