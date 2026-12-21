@@ -856,8 +856,8 @@ html[data-theme=light] .xr{color:#F2E8D5}
 </style>
 <style>
 /* v10: libri e manga differenziati */
-.xbox{border:1.5px solid var(--line);border-radius:10px;padding:0 12px}
-.xbox summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:14px;font-weight:600}
+.xbox{border:1.5px solid var(--line);border-radius:10px;padding:0 12px;margin:-2px 0}
+.xbox summary{min-height:34px;display:flex;align-items:center;cursor:pointer;font-size:14px;font-weight:600}
 .xbox[open]{padding-bottom:12px}
 .xg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .xg .f span{font-size:13px}
@@ -885,6 +885,18 @@ html[data-theme=light] .xr{color:#F2E8D5}
 .lrow2{display:flex;gap:8px;margin:8px 0}.lrow2 input{flex:1;min-width:0;border:1.5px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);padding:0 14px;min-height:44px;font:inherit}
 .xnote{white-space:pre-wrap}
 .tk{position:relative}.tf{background:none;border:0;color:var(--mute);min-width:36px;min-height:36px;cursor:pointer;opacity:.5}.tk.fav .tf{color:#e0507a;opacity:1}
+.pub .tr>button:not(#sBtn),.pub #hq,.pub #hEdit,.pub #hExtra,.pub #hPlay,.pub #hRoom2,.pub .ghost,.pub #vistaBtn{display:none!important}
+.tcard{max-width:560px;gap:18px;max-height:92vh;overflow:auto}
+.thd{display:flex;align-items:center;justify-content:space-between}
+.tsec{border-top:1px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.tsec h4{margin:0;font-family:'Instrument Serif',Georgia,serif;font-size:22px}
+.tsec .sub{margin:0}
+.tsec input[type=text],.tgal input{width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 12px;min-height:44px;font:inherit}
+.tact{display:flex;gap:8px;flex-wrap:wrap}
+.tsi{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--soft);width:100%}
+.tsi b{display:block;font-weight:600}.tsi span{font-size:13px;color:var(--mute)}
+.tsug{display:flex;flex-direction:column;width:100%}
+.tlb{margin-top:10px}
 .htags{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;flex-basis:100%}
 .tg{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--mute)}
 .tg.loan{border-color:#F2C46D;color:#F2C46D}
