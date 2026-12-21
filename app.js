@@ -936,7 +936,8 @@
     r.rPP.onclick=pp;r.rDst.onclick=pp;
     r.rNext.onclick=function(){spCmd('/me/player/next','POST');if(SFX)SFX.tick()};
     r.rPrev.onclick=function(){spCmd('/me/player/previous','POST');if(SFX)SFX.tick()};
-    r.rSrc.onclick=function(){spd.click()};
+    r.rSrc.onclick=function(e){e.stopPropagation();spd.click()};
+    r.rDev.onclick=r.rSrc.onclick;r.rDev.style.cursor='pointer';
     /* manopola del volume */
     var k=r.rVol,drag=false;
     function ang(e){var b=k.getBoundingClientRect(),a=Math.atan2(e.clientY-(b.top+b.height/2),e.clientX-(b.left+b.width/2))*180/Math.PI+90;if(a>180)a-=360;return Math.max(-135,Math.min(135,a))}
