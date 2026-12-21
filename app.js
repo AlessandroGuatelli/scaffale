@@ -659,7 +659,7 @@
     $('file').value='';$('del').hidden=!it;$('del').textContent='Elimina';
     var p=$('prev');if(coverId){p.src=coverUrl(coverId);p.hidden=false}else{p.hidden=true;p.removeAttribute('src')}
     $('coverBox').hidden=!assets;
-    setCreditLabel();$('ov').hidden=false;
+    setCreditLabel();cdOnly();$('ov').hidden=false;
     if(!it)$('title').focus();
   }
   function closeForm(){$('ov').hidden=true;editing=null;if(typeof resetLook==='function')resetLook()}
