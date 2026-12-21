@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scaffale</title>
+<meta name="theme-color" content="#16130f">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap">
+<style>
+:root{--bg:#16130f;--ink:#F2EBDD;--mute:#A99F8C;--card:#211b14;--line:rgba(242,235,221,.38);--soft:rgba(242,235,221,.12);--accent:#E5C07B;--danger:#FF8A80}
+*{box-sizing:border-box}
+html{color-scheme:dark;scroll-snap-type:y proximity;scroll-behavior:smooth;background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+button,input,select{font-family:inherit;font-size:16px;color:var(--ink)}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+@keyframes fade{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:fixed;top:0;left:0;right:0;z-index:9;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(env(safe-area-inset-top) + 12px) clamp(14px,3vw,32px) 14px;background:linear-gradient(rgba(13,13,15,.9),rgba(13,13,15,0))}
+.brand{font-family:'Instrument Serif',Georgia,serif;font-weight:700;font-size:18px;letter-spacing:-.01em}
+.tr{display:flex;gap:8px}
+.pill{min-height:44px;padding:0 20px;border-radius:999px;border:1.5px solid var(--line);background:rgba(13,13,15,.5);font-weight:600;font-size:15px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:transform .15s}
+.pill:active{transform:scale(.96)}
+.pill.p{background:var(--ink);color:#0D0D0F;border-color:var(--ink)}
+.sp{position:fixed;z-index:9;top:calc(env(safe-area-inset-top) + 66px);left:clamp(14px,3vw,32px);right:clamp(14px,3vw,32px);display:flex;gap:8px;flex-wrap:wrap;padding:10px;border-radius:18px;background:rgba(26,26,29,.92);border:1.5px solid var(--soft);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);animation:fade .2s}
+.sp[hidden]{display:none}
+.sp input,.sp select{min-height:44px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);padding:0 16px}
+.sp input{flex:1 1 200px}
+.nav{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 14px);transform:translateX(-50%);z-index:8;display:flex;gap:2px;padding:6px;border-radius:999px;background:rgba(26,26,29,.8);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1.5px solid var(--soft);max-width:calc(100vw - 16px)}
+.nav button{min-height:44px;padding:0 14px;border:0;border-radius:999px;background:transparent;color:var(--mute);font-weight:600;font-size:14px;white-space:nowrap}
+.nav button[aria-current="true"]{background:var(--ink);color:#0D0D0F}
+.nav span{opacity:.7;margin-left:5px;font-weight:500;font-size:12px}
+@media (max-width:420px){.nav button{padding:0 10px;font-size:13px}.brand{font-size:16px}.pill{padding:0 16px}}
+</style>
+<header class="top">
+  <div class="brand">La mia collezione</div>
+  <div class="tr">
+    <button class="pill" type="button" id="sBtn" aria-expanded="false">Cerca</button>
+    <button class="pill p" type="button" id="addBtn">+ Aggiungi</button>
+  </div>
+</header>
+<div class="sp" id="sp" hidden>
+  <input id="q" type="search" placeholder="Titolo o autore" aria-label="Cerca per titolo o autore">
+  <select id="stf" aria-label="Mostra"><option value="all">Tutto</option><option value="own">Ce l'ho</option><option value="wish">Lista desideri</option></select>
+  <select id="srt" aria-label="Ordina"><option value="title">Ordina: titolo</option><option value="credit">Ordina: autore/artista</option><option value="year">Ordina: anno</option><option value="rating">Ordina: voto</option><option value="recent">Ordina: aggiunti di recente</option></select>
+  <button class="pill" type="button" id="fxb">Effetti: sì</button>
+</div>
+<nav class="nav" id="nav" aria-label="Scaffali"></nav>
+
+<style>
+.hero{position:relative;min-height:100svh;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:center;padding:calc(env(safe-area-inset-top) + 90px) clamp(22px,6vw,80px) 130px;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 60% 50% at 70% 35%,rgba(229,192,123,.16),transparent 70%),radial-gradient(ellipse 50% 40% at 15% 80%,rgba(255,170,120,.14),transparent 70%);pointer-events:none}
+.eyebrow{position:relative;display:flex;align-items:center;gap:10px;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--mute);font-weight:600}
+.eyebrow i{display:block;width:28px;height:2px;background:var(--ink)}
+h1{position:relative;margin:18px 0 0;font-family:'Instrument Serif',Georgia,serif;font-size:clamp(54px,14vw,168px);line-height:.88;letter-spacing:-.04em;font-weight:700;animation:fade .9s}
+.lead{position:relative;margin:24px 0 0;max-width:480px;color:var(--mute);font-size:clamp(16px,2.2vw,20px)}
+.stats{position:relative;display:flex;flex-wrap:wrap;gap:clamp(20px,5vw,64px);margin-top:44px}
+.stat{background:none;border:0;padding:0;text-align:left;display:flex;flex-direction:column;min-height:44px}
+.stat b{font-family:'Instrument Serif',Georgia,serif;font-size:clamp(40px,7vw,84px);line-height:1;letter-spacing:-.04em}
+.stat span{font-size:13px;color:var(--mute);font-weight:500}
+@keyframes bob{50%{transform:translateY(8px)}}
+.scroll{position:absolute;left:clamp(22px,6vw,80px);bottom:calc(env(safe-area-inset-bottom) + 84px);font-size:13px;color:var(--mute);display:flex;gap:8px;align-items:center;letter-spacing:.1em;text-transform:uppercase}
+.scroll i{display:inline-block;animation:bob 1.6s ease-in-out infinite;font-style:normal}
+.note{position:relative;margin-top:28px;padding:12px 16px;border:1.5px dashed var(--line);border-radius:12px;color:var(--mute);font-size:14px;max-width:520px}
+.note[hidden]{display:none}
+</style>
+<section class="hero" id="hero">
+  <div class="eyebrow"><i></i>Archivio personale</div>
+  <h1>La mia<br>collezione</h1>
+  <p class="lead">Libri, manga, film, serie TV, CD e vinili. Scorri gli scaffali, prendi in mano quello che vuoi.</p>
+  <div class="stats" id="stats"></div>
+  <div id="daily"></div>
+  <div id="note" class="note" hidden></div>
+  <div class="scroll"><i>↓</i>Scorri</div>
+</section>
+
+<style>
+.stage{position:relative;min-height:100svh;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:center;gap:clamp(8px,2vh,24px);padding:calc(env(safe-area-inset-top) + 76px) 0 calc(env(safe-area-inset-bottom) + 100px);overflow:hidden}
+.amb{position:absolute;inset:0;background-color:var(--amb,#222);opacity:.45;transition:background-color .7s;-webkit-mask-image:radial-gradient(ellipse 75% 55% at 50% 42%,#000,transparent 75%);mask-image:radial-gradient(ellipse 75% 55% at 50% 42%,#000,transparent 75%);pointer-events:none}
+.bgword{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 70px);text-align:center;font-family:'Instrument Serif',Georgia,serif;font-weight:700;font-size:clamp(84px,25vw,320px);line-height:1;letter-spacing:-.04em;color:transparent;-webkit-text-stroke:1.5px rgba(244,242,238,.13);pointer-events:none;user-select:none;text-transform:uppercase}
+.shead{position:relative;z-index:1;text-align:center;font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--mute);font-weight:600}
+.flow{position:relative;z-index:1;display:flex;gap:18px;align-items:center;overflow-x:auto;scroll-snap-type:x mandatory;padding:30px 0 84px;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.flow::-webkit-scrollbar{display:none}
+.flow::before,.flow::after{content:"";flex:0 0 calc(50% - var(--iw)/2 - 18px)}
+@keyframes rise{from{opacity:0;filter:blur(10px)}}
+.enter .it{animation:rise .7s ease backwards;animation-delay:calc(var(--i) * 60ms)}
+.it{position:relative;flex:0 0 var(--iw);width:var(--iw);scroll-snap-align:center;background:none;border:0;padding:0;will-change:transform;-webkit-box-reflect:below 4px linear-gradient(transparent 76%,rgba(255,255,255,.18))}
+.cv{container-type:inline-size;position:relative;width:100%;overflow:hidden;background:#333;border-radius:6px}
+.it .cv{aspect-ratio:var(--ar);border:1.5px solid rgba(255,255,255,.22);box-shadow:0 26px 40px -20px rgba(0,0,0,.9)}
+.it.wish .cv{border-style:dashed;border-color:rgba(255,255,255,.55)}
+.cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ci{position:absolute;inset:0;padding:8cqw;display:flex;flex-direction:column;justify-content:space-between}
+.gt{font-family:'Instrument Serif',Georgia,serif;font-weight:700;font-size:11cqw;line-height:1.05;letter-spacing:-.01em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.gc{font-size:6cqw;font-weight:500;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dk{position:absolute;border-radius:50%}
+.bk{position:absolute;left:0;top:0;bottom:0;width:5cqw;background:rgba(255,255,255,.14);border-right:1.5px solid rgba(0,0,0,.25)}
+.gm{position:absolute;left:0;right:0;top:0;height:6cqw;background:rgba(255,255,255,.14);border-bottom:1.5px solid rgba(0,0,0,.25)}
+.badge{position:absolute;top:8px;right:8px;z-index:2;font-size:11px;font-weight:600;background:var(--bg);color:var(--ink);border:1.5px solid var(--line);border-radius:999px;padding:1px 9px}
+.ghost{flex:0 0 var(--iw);width:var(--iw);aspect-ratio:var(--ar);scroll-snap-align:center;border:2px dashed var(--line);border-radius:10px;background:transparent;font-size:48px;color:var(--mute)}
+.info{position:relative;z-index:2;text-align:center;padding:0 24px;display:flex;flex-direction:column;align-items:center;gap:4px;min-height:132px}
+.info .ti{font-family:'Instrument Serif',Georgia,serif;font-size:clamp(26px,4.4vw,42px);letter-spacing:-.02em;line-height:1.1;max-width:760px;overflow-wrap:anywhere}
+.info .su{color:var(--mute);font-size:15px;min-height:1.4em}
+.info .bt{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap;justify-content:center}
+.arr{display:none;position:absolute;z-index:3;top:42%;width:52px;height:52px;border-radius:50%;border:1.5px solid var(--line);background:rgba(13,13,15,.55);backdrop-filter:blur(10px);font-size:22px;align-items:center;justify-content:center}
+.arr.l{left:clamp(16px,4vw,56px)}.arr.r{right:clamp(16px,4vw,56px)}
+@media (hover:hover) and (min-width:900px){.arr{display:flex}}
+</style>
+<div id="stages"></div>
+
+<style>
+.hold{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;background:radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--amb,#333) 55%,#0D0D0F),#060607 78%);animation:fade .3s}
+.hold[hidden]{display:none}
+.hx{position:absolute;z-index:2;top:calc(env(safe-area-inset-top) + 12px);left:14px;width:48px;height:48px;border-radius:50%;border:1.5px solid var(--line);background:rgba(13,13,15,.5);font-size:22px;display:flex;align-items:center;justify-content:center}
+.htxt{margin-top:calc(env(safe-area-inset-top) + 20px);text-align:center;padding:0 76px;min-height:70px}
+.htxt b{display:block;font-family:'Instrument Serif',Georgia,serif;font-size:clamp(22px,3.6vw,34px);letter-spacing:-.02em;line-height:1.1;overflow-wrap:anywhere}
+.htxt span{color:var(--mute);font-size:15px}
+.scene{flex:1;width:100%;perspective:1100px;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab;position:relative;overflow:hidden}
+.scene:active{cursor:grabbing}
+.sc{position:relative;width:0;height:0;transform-style:preserve-3d}
+.obj{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d}
+.face{position:absolute;left:0;top:0;backface-visibility:hidden;overflow:hidden}
+.face .cv,.lfs .cv{width:100%;height:100%;border-radius:0}
+.gs{position:absolute;border-radius:50%;background:radial-gradient(ellipse,rgba(0,0,0,.6),transparent 70%);filter:blur(6px)}
+.discw{position:absolute;left:0;top:0;transition:transform .9s cubic-bezier(.2,.8,.2,1)}
+.disc{position:absolute;border-radius:50%;animation:spin 3s linear infinite;animation-play-state:paused}
+.obj.out .disc{animation-play-state:running}
+@keyframes spin{to{transform:rotate(360deg)}}
+.disc.vn{background:conic-gradient(from 20deg,rgba(255,255,255,0),rgba(255,255,255,.22) 12%,rgba(255,255,255,0) 28%,rgba(255,255,255,.16) 62%,rgba(255,255,255,0) 78%),repeating-radial-gradient(circle,#0b0b0c 0 2px,#1d1d20 3px 4px)}
+.disc.cdd{background:conic-gradient(#eef1f5,#b9c3d0,#f9fafc,#a9b4c3,#e8ecf1,#c4ccd8,#eef1f5);-webkit-mask-image:radial-gradient(circle,transparent 0 7%,#000 7.4%);mask-image:radial-gradient(circle,transparent 0 7%,#000 7.4%)}
+.lab{position:absolute;border-radius:50%;left:33%;top:33%;width:34%;height:34%}
+.hint{color:var(--mute);font-size:13px;text-align:center;letter-spacing:.06em}
+.hbtns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;padding:12px 16px calc(env(safe-area-inset-bottom) + 24px)}
+</style>
+<div class="hold" id="hold" hidden>
+  <button class="hx" type="button" id="hx" aria-label="Rimetti a posto">✕</button>
+  <div class="htxt"><b id="ht"></b><span id="hs"></span></div>
+  <div class="scene" id="scene"><div class="sc" id="sc"></div><div class="glare" id="glare"></div></div>
+  <div class="tt" id="tt"><div class="plat"><div class="pd"><div class="pl"></div></div><div class="arm"></div></div><div class="eq" id="eq"></div></div>
+  <div class="hint">Trascina per ruotare</div>
+  <div class="hbtns">
+    <button class="pill" type="button" id="hFlip">Capovolgi</button>
+    <button class="pill" type="button" id="hDisc" hidden>Estrai il disco</button>
+    <button class="pill" type="button" id="hOpen" hidden>Sfoglia</button>
+    <button class="pill p" type="button" id="hPlay" hidden>Riproduci su Spotify</button>
+    <a class="pill" id="hLink" target="_blank" rel="noopener">Cerca online</a>
+    <button class="pill" type="button" id="hEdit">Modifica</button>
+  </div>
+</div>
+
+<style>
+.ov{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto;animation:fade .2s}
+.ov[hidden]{display:none}
+@keyframes sheet{from{transform:translateY(40px);opacity:0}}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:20px;width:100%;max-width:520px;padding:24px;display:flex;flex-direction:column;gap:16px;margin:auto;animation:sheet .3s cubic-bezier(.2,.7,.2,1)}
+.card h3{margin:0;font-family:'Instrument Serif',Georgia,serif;font-size:28px;letter-spacing:-.02em}
+.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:500;min-width:0}
+.f input,.f select{width:100%;min-width:0;min-height:46px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px}
+.f input[type=file]{min-height:0;border:0;background:none;padding:0;font-size:14px;color:var(--mute)}
+.f input[type=file]::file-selector-button{min-height:44px;margin-right:12px;padding:0 18px;border-radius:999px;border:1.5px solid var(--line);background:transparent;color:var(--ink);font-family:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.prev{width:96px;height:96px;border:1.5px dashed var(--line);border-radius:8px;object-fit:cover;background:var(--bg);flex:none}
+.acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
+.btn{min-height:46px;padding:0 22px;border-radius:999px;border:1.5px solid var(--line);background:transparent;font-weight:600}
+.btn.p{background:var(--ink);color:#0D0D0F;border-color:var(--ink)}
+.btn.d{margin-right:auto;border-color:var(--danger);color:var(--danger)}
+.crc{max-width:380px}.crf{display:flex;justify-content:center;margin:8px 0}#crv{border-radius:10px;background:#111;touch-action:none;cursor:grab;max-width:100%}
+.err{color:var(--danger);font-size:14px;min-height:1em}
+@media (max-width:720px){
+ .ov{align-items:flex-end;padding:0}
+ .card{border-radius:22px 22px 0 0;max-width:none;margin:0;border-width:1.5px 0 0;padding:22px 20px calc(env(safe-area-inset-bottom) + 22px);max-height:92vh;overflow:auto}
+}
+</style>
+<div class="ov" id="ov" hidden>
+  <form class="card" id="form" role="dialog" aria-modal="true" aria-labelledby="ft">
+    <h3 id="ft">Aggiungi</h3>
+    <button type="button" class="lnk" id="impLink">Incolla una lista di titoli</button>
+    <label class="f">Scaffale
+      <select id="cat"><option value="libri">Libri</option><option value="manga">Manga</option><option value="film">Film</option><option value="serie">Serie TV</option><option value="cd">CD</option><option value="vinili">Vinili</option></select>
+    </label>
+    <label class="f">Titolo
+      <input id="title" type="text" required maxlength="120" autocomplete="off">
+    </label>
+    <div class="two">
+      <label class="f"><span id="creditL">Autore</span>
+        <input id="credit" type="text" maxlength="120" autocomplete="off">
+      </label>
+      <label class="f">Anno
+        <input id="year" type="number" min="1000" max="2100" inputmode="numeric">
+      </label>
+    </div>
+    <button class="btn" type="button" id="look" hidden>Cerca online e compila</button>
+    <p class="st2" id="lst" aria-live="polite"></p>
+    <div class="sugg" id="sugg" hidden></div>
+    <label class="f">Stato
+      <select id="status"><option value="own">Ce l'ho</option><option value="wish">Lista desideri</option></select>
+    </label>
+    <label class="f">Progresso
+      <select id="prog"></select>
+    </label>
+    <div class="f">Voto
+      <div class="stars" id="stars" role="group" aria-label="Voto da 1 a 5"></div>
+    </div>
+    <div class="f" id="coverBox">Copertina
+      <div style="display:flex;gap:14px;align-items:center">
+        <img id="prev" class="prev" alt="" hidden>
+        <input id="file" type="file" accept="image/*" aria-label="Scegli o scatta la copertina" style="flex:1">
+      </div>
+      <a class="lnk" id="covLink" target="_blank" rel="noopener" hidden>Cerca la copertina online, poi caricala qui</a>
+    </div>
+    <div class="err" id="err" role="alert"></div>
+    <div class="acts">
+      <button class="btn d" type="button" id="del" hidden>Elimina</button>
+      <button class="btn" type="button" id="cancel">Annulla</button>
+      <button class="btn p" type="submit" id="save">Salva</button>
+    </div>
+  </form>
+</div>
+
+<style>
+a.pill{display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)}
+.mini{display:flex;gap:14px;align-items:center;text-align:left;background:rgba(26,26,29,.7);border:1.5px solid var(--soft);border-radius:16px;padding:12px 16px;margin-top:28px;max-width:420px;position:relative}
+.mt{display:flex;flex-direction:column;min-width:0}
+.ml{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);font-weight:600}
+.mt b{font-family:'Instrument Serif',Georgia,serif;font-size:20px;line-height:1.15;overflow-wrap:anywhere}
+.ms{font-size:13px;color:var(--mute)}
+.stars{display:flex;gap:4px;flex-wrap:wrap}
+.stars button{width:44px;height:44px;border-radius:10px;border:1.5px solid var(--line);background:transparent;font-size:22px;color:var(--mute)}
+.stars button.on{color:#FFC94D;border-color:#FFC94D}
+.lnk{background:none;border:0;color:var(--accent);text-align:left;padding:0;min-height:32px;font-size:14px;text-decoration:underline;align-self:flex-start}
+.f textarea{width:100%;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:10px 12px;font-family:inherit;font-size:16px;resize:vertical;color:var(--ink)}
+.h2{margin:0;color:var(--mute);font-size:14px}
+.yr{justify-content:flex-start}
+.ybox{position:relative;z-index:1;width:100%;max-width:900px;margin:0 auto;padding:30px 22px 0;display:flex;flex-direction:column;gap:28px}
+.ygrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.yc{border:1.5px solid var(--soft);border-radius:16px;padding:16px 18px;background:rgba(26,26,29,.6)}
+.yc b{display:block;font-family:'Instrument Serif',Georgia,serif;font-size:clamp(36px,7vw,56px);line-height:1;letter-spacing:-.03em}
+.yc span{font-size:13px;color:var(--mute);font-weight:500}
+.bars{display:flex;flex-direction:column;gap:10px}
+.br{display:grid;grid-template-columns:96px 1fr 32px;gap:12px;align-items:center;font-size:14px}
+.br i{display:block;height:12px;border-radius:6px;background:var(--ink);min-width:3px;transition:width .6s}
+.br b{text-align:right}
+.yf{display:flex;flex-wrap:wrap;gap:12px}
+.yf .mini{margin:0}
+.yem{color:var(--mute);text-align:center}
+.sugg{display:flex;flex-direction:column;gap:6px}
+.sugg[hidden],#covLink[hidden],#look[hidden]{display:none}
+.sg{min-height:44px;text-align:left;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 12px;display:flex;flex-direction:column}
+.sg b{font-size:15px}
+.sg span{font-size:13px;color:var(--mute);font-weight:400}
+.st2{font-size:13px;color:var(--mute);min-height:1.2em;margin:0}
+@media (max-width:420px){.nav button{padding:0 8px;font-size:12px}.nav span{display:none}}
+</style>
+<div class="ov" id="auth" hidden style="z-index:100;background:#16130f">
+  <form class="card" id="aform">
+    <h3>Scaffale</h3>
+    <div style="color:var(--mute);font-size:14px">La tua collezione, su ogni dispositivo. Accedi o crea il tuo account.</div>
+    <label class="f">Email<input id="aem" type="email" autocomplete="email" required></label>
+    <label class="f">Password<input id="apw" type="password" autocomplete="current-password" minlength="6" required></label>
+    <div class="err" id="aerr" role="status"></div>
+    <div class="acts"><button type="button" class="btn" id="asu">Crea account</button><button class="btn p" id="asi">Accedi</button></div>
+  </form>
+</div>
+<div class="spm" id="spm" hidden aria-label="Spotify">
+  <div class="spt"><b id="spT">Spotify</b><span id="spA"></span></div>
+  <button type="button" id="spPrev" aria-label="Precedente">⏮</button>
+  <button type="button" class="pp" id="spPP" aria-label="Play o pausa">▶</button>
+  <button type="button" id="spNext" aria-label="Successivo">⏭</button>
+  <button type="button" id="spX" aria-label="Chiudi il lettore">✕</button>
+  <div class="spb"><i id="spBar"></i></div>
+</div>
+<div class="ov" id="cr" hidden>
+  <div class="card crc" role="dialog" aria-modal="true" aria-label="Ritaglia la copertina">
+    <h3>Ritaglia la copertina</h3>
+    <div class="crf"><canvas id="crv"></canvas></div>
+    <label class="f">Zoom<input id="crz" type="range" min="1" max="3" step="0.01" value="1"></label>
+    <p class="st2">Trascina l'immagine per sistemarla.</p>
+    <div class="acts"><button class="btn" type="button" id="crx">Annulla</button><button class="btn p" type="button" id="cro">Usa</button></div>
+  </div>
+</div>
+<div class="ov" id="ov2" hidden>
+  <form class="card" id="iform" role="dialog" aria-modal="true" aria-labelledby="it2">
+    <h3 id="it2">Incolla una lista</h3>
+    <p class="h2">Una riga per oggetto: Titolo; Autore; Anno. Autore e anno sono facoltativi.</p>
+    <label class="f">Scaffale
+      <select id="icat"><option value="libri">Libri</option><option value="manga">Manga</option><option value="film">Film</option><option value="serie">Serie TV</option><option value="cd">CD</option><option value="vinili">Vinili</option></select>
+    </label>
+    <label class="f">Stato
+      <select id="istat"><option value="own">Ce l'ho</option><option value="wish">Lista desideri</option></select>
+    </label>
+    <label class="f">Lista
+      <textarea id="itxt" rows="7" aria-label="Lista di titoli"></textarea>
+    </label>
+    <div class="err" id="ierr" role="alert"></div>
+    <div class="acts">
+      <button class="btn" type="button" id="icancel">Annulla</button>
+      <button class="btn p" type="submit" id="isave">Aggiungi tutto</button>
+    </div>
+  </form>
+</div>
+
+<style>
+.grain{position:fixed;inset:0;z-index:7;pointer-events:none;opacity:.07;mix-blend-mode:overlay;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+.dust{position:fixed;inset:0;z-index:6;pointer-events:none;overflow:hidden}
+.dust i{position:absolute;bottom:-10px;width:var(--s);height:var(--s);border-radius:50%;background:rgba(255,240,220,.6);opacity:0;animation:mote var(--d) linear infinite;animation-delay:var(--dl)}
+@keyframes mote{0%{transform:translate(0,0);opacity:0}10%{opacity:.7}90%{opacity:.45}100%{transform:translate(var(--x),-105vh);opacity:0}}
+@keyframes drift{from{transform:translate3d(-3%,-1%,0) scale(1)}to{transform:translate3d(3%,2%,0) scale(1.12)}}
+html:not(.nofx) .amb{animation:drift 16s ease-in-out infinite alternate}
+html.nofx .grain,html.nofx .dust,html.nofx .glare{display:none}
+@media (prefers-reduced-motion:reduce){.dust{display:none}.amb{animation:none!important}}
+.info{background:rgba(18,18,22,.38);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.07);border-radius:22px;padding:14px 24px;margin:0 clamp(12px,4vw,40px)}
+.glare{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at var(--gx,50%) var(--gy,40%),rgba(255,255,255,.22),transparent 42%);mix-blend-mode:screen;opacity:.55}
+.tt{display:flex;align-items:center;justify-content:center;gap:26px;height:0;overflow:hidden;opacity:0;transition:height .5s ease,opacity .5s;width:100%;flex:none}
+.tt.on{height:112px;opacity:1}
+.plat{display:none;position:relative;width:96px;height:96px;border-radius:50%;background:#1b1b1f;border:2px solid #34343a;flex:none}
+.tt.vin .plat{display:block}
+.pd{position:absolute;inset:6px;border-radius:50%;animation:spin 2.4s linear infinite;animation-play-state:paused;background:conic-gradient(from 20deg,rgba(255,255,255,0),rgba(255,255,255,.22) 12%,rgba(255,255,255,0) 28%,rgba(255,255,255,.16) 62%,rgba(255,255,255,0) 78%),repeating-radial-gradient(circle,#0b0b0c 0 2px,#1d1d20 3px 4px)}
+.tt.on .pd{animation-play-state:running}
+.pl{position:absolute;left:33%;top:33%;width:34%;height:34%;border-radius:50%;background:var(--amb,#c9d6e8)}
+.arm{position:absolute;right:-16px;top:-4px;width:5px;height:76px;background:linear-gradient(#cfd3da,#8a8f99);border-radius:3px;transform-origin:50% 6px;transform:rotate(-30deg);transition:transform 1.4s cubic-bezier(.3,.8,.2,1)}
+.arm::after{content:"";position:absolute;bottom:-6px;left:-4px;width:13px;height:12px;border-radius:3px;background:#2a2a2e}
+.tt.on .arm{transform:rotate(20deg)}
+.eq{display:flex;align-items:flex-end;gap:4px;height:64px}
+.eq i{display:block;width:5px;border-radius:3px;background:var(--ink);opacity:.85;height:12%;animation:eqb var(--d) ease-in-out infinite alternate;animation-delay:var(--dl);animation-play-state:paused}
+.tt.on .eq i{animation-play-state:running}
+@keyframes eqb{to{height:100%}}
+.nav{max-width:calc(100vw - 16px);overflow-x:auto;scrollbar-width:none}.nav::-webkit-scrollbar{display:none}
+body{font-synthesis:none}
+.info .ti{font-size:clamp(32px,5.2vw,52px)}
+.ms{justify-content:center}
+.spines{position:relative;z-index:1;display:flex;align-items:flex-end;gap:3px;overflow-x:auto;padding:30px clamp(16px,6vw,60px) 0;border-bottom:10px solid #3a2b1c;box-shadow:0 14px 24px -10px rgba(0,0,0,.8);scrollbar-width:none;min-height:300px;margin:0 0 6px}
+.spines::-webkit-scrollbar{display:none}
+.spn{flex:0 0 auto;border:0;border-radius:3px 3px 1px 1px;display:flex;align-items:center;justify-content:space-between;flex-direction:column;padding:10px 0;transition:transform .25s;box-shadow:inset 2px 0 3px rgba(255,255,255,.18),inset -2px 0 3px rgba(0,0,0,.35)}
+.spn:hover,.spn:focus-visible{transform:translateY(-16px)}
+.sp1{writing-mode:vertical-rl;font:20px 'Instrument Serif',Georgia,serif;max-height:78%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sp2{writing-mode:vertical-rl;font-size:11px;opacity:.75;max-height:20%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.mon{align-self:stretch;display:flex;align-items:flex-start;border-left:1px solid var(--line);padding:0 8px 0 6px;margin-left:8px;font-size:11px;letter-spacing:.14em;color:var(--mute);white-space:nowrap}
+.mhint{position:relative;z-index:1;text-align:center;color:var(--mute);font-size:13px;margin-top:14px;font-style:italic}
+.msnone{color:var(--mute);padding:40px 0;font-style:italic}
+.spm{position:fixed;z-index:40;left:10px;right:10px;margin:0 auto;max-width:520px;bottom:calc(env(safe-area-inset-bottom) + 78px);display:flex;align-items:center;gap:10px;padding:10px 12px 14px;border-radius:18px;background:rgba(33,27,20,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--soft);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.spm[hidden]{display:none}
+.spt{flex:1;min-width:0}
+.spt b{display:block;font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spt span{display:block;font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spm button{width:40px;height:40px;border-radius:50%;border:1.5px solid var(--line);background:transparent;font-size:16px;display:flex;align-items:center;justify-content:center;padding:0;flex:none}
+.spm button.pp{background:var(--ink);color:#16130f;border-color:var(--ink)}
+.spb{position:absolute;left:12px;right:12px;bottom:6px;height:3px;border-radius:2px;background:var(--soft);overflow:hidden}
+.spb i{display:block;height:100%;width:0;background:var(--accent);transition:width 1s linear}
+</style>
+
+<script src="app.js"></script>
+</body>
+</html>
