@@ -1,5 +1,3 @@
-
-
   var SB_URL='https://jfgfysvunjghcfmneapr.supabase.co',SB_KEY='sb_publishable_tcYIJASW7MYrCf_-BKiFhg_yH9ZUuGn';
   var SPID='0b078406740c43b7bade33f3a1b186ad',SPRED=location.origin+location.pathname,SPSC='streaming user-read-email user-read-private user-modify-playback-state user-read-playback-state';
   var SB=window.supabase.createClient(SB_URL,SB_KEY),UID=null,CACHE=new Map(),SUBS=[];
@@ -47,6 +45,12 @@
         }
         document.getElementById('aform').addEventListener('submit',function(e){e.preventDefault();go(false)});
         document.getElementById('asu').onclick=function(){go(true)};
+        var gb=document.getElementById('agg');
+        if(gb)gb.onclick=async function(){
+          er.textContent='Ti porto su Google…';
+          var r=await SB.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});
+          if(r.error)er.textContent=r.error.message;
+        };
       });
     }else{UID=s.user.id}
   })();
