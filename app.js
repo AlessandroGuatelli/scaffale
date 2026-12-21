@@ -1529,6 +1529,167 @@
   var rt;window.addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(function(){stages.forEach(function(s){if(s._its.length)updateFlow(s)})},120)});
   render();
   var timer=setTimeout(function(){ready=true;render()},10000);
+  /* ---------- sincronizzazione Discogs / TMDB (da servizio a Scaffale) ---------- */
+  var IC_SYNC='<svg viewBox="0 0 24 24"><path d="M20 7H8a4 4 0 0 0-4 4M20 7l-3-3M20 7l-3 3M4 17h12a4 4 0 0 0 4-4M4 17l3 3M4 17l3-3"/></svg>';
+  var SY={busy:false,ui:null,tmTok:null};
+  function syWait(ms){return new Promise(function(r){setTimeout(r,ms)})}
+  async function syGet(u,o,say){
+    for(var n=0;n<3;n++){
+      var r=await fetch(u,o);
+      if(r.status===429){say&&say('Il servizio chiede una pausa, riprovo tra poco…');await syWait(n===0?15000:62000);continue}
+      if(!r.ok){var e=new Error('http '+r.status);e.status=r.status;throw e}
+      return r.json();
+    }
+    throw new Error('http 429');
+  }
+  function syCover(u){return u&&!/spacer\.gif/.test(u)?u:null}
+  async function syDiscogs(say){
+    var tk=await getKey('discogs');if(!tk)throw new Error('notoken');
+    var q='&token='+encodeURIComponent(tk),out=[],skipped=0;
+    say('Discogs: cerco il tuo profilo…');
+    var idn=await syGet('https://api.discogs.com/oauth/identity?'+q.slice(1),null,say),un=idn.username;
+    async function pages(path,key,wish){
+      var page=1,tot=1;
+      while(page<=tot&&page<=40){
+        var d=await syGet('https://api.discogs.com'+path+'?per_page=100&page='+page+q,null,say);
+        tot=(d.pagination&&d.pagination.pages)||1;
+        (d[key]||[]).forEach(function(r){
+          var b=r.basic_information||{},f=(b.formats||[]).map(function(x){return x.name});
+          var cat=f.indexOf('Vinyl')>=0?'vinili':(f.indexOf('CD')>=0?'cd':null);
+          if(!cat||!b.title){skipped++;return}
+          var rt=r.rating||0;
+          out.push({cat:cat,title:String(b.title).trim(),credit:(b.artists||[]).map(function(a){return String(a.name).replace(/\s\(\d+\)$/,'')}).join(', '),year:b.year||null,cover:syCover(b.cover_image)||syCover(b.thumb),status:wish?'wish':'own',prog:rt?'done':'todo',rating:rt||0});
+        });
+        say('Discogs: '+(wish?'lista dei desideri':'collezione')+', pagina '+page+' di '+tot+'…');
+        page++;if(page<=tot)await syWait(1100);
+      }
+    }
+    await pages('/users/'+encodeURIComponent(un)+'/collection/folders/0/releases','releases',false);
+    await pages('/users/'+encodeURIComponent(un)+'/wants','wants',true);
+    return {list:out,skipped:skipped,who:un};
+  }
+  async function tmReq(path,params,method,body){
+    var k=await getKey('tmdb');if(!k)throw new Error('notoken');
+    var u='https://api.themoviedb.org/3'+path+'?'+new URLSearchParams(params||{}),o={method:method||'GET',headers:{}};
+    if(k.length>40)o.headers.Authorization='Bearer '+k;else u+='&api_key='+encodeURIComponent(k);
+    if(body){o.headers['Content-Type']='application/json';o.body=JSON.stringify(body)}
+    return syGet(u,o);
+  }
+  async function syTmdb(say){
+    var sid=await getKey('tmdb_session');if(!sid)throw new Error('nosession');
+    say('TMDB: cerco il tuo account…');
+    var acc=await tmReq('/account',{session_id:sid}),out={},n=0;
+    async function pages(path,cat,rated){
+      var page=1,tot=1;
+      while(page<=tot&&page<=40){
+        var d=await tmReq('/account/'+acc.id+path,{session_id:sid,language:'it-IT',page:page,sort_by:'created_at.desc'});
+        tot=d.total_pages||1;
+        (d.results||[]).forEach(function(r){
+          var t=cat==='film'?r.title:r.name;if(!t)return;
+          var rt=rated&&r.rating?Math.max(1,Math.min(5,Math.round(r.rating/2))):0;
+          var o={cat:cat,title:String(t).trim(),credit:'',year:yr(cat==='film'?r.release_date:r.first_air_date),cover:r.poster_path?'https://image.tmdb.org/t/p/w500'+r.poster_path:null,status:rated?'own':'wish',prog:rated?'done':'todo',rating:rt};
+          var k=cat+'|'+r.id;if(out[k]&&!rated)return;out[k]=o;
+        });
+        say('TMDB: '+(rated?'voti':'da vedere')+' ('+(cat==='film'?'film':'serie')+'), pagina '+page+' di '+tot+'…');
+        page++;
+      }
+    }
+    await pages('/rated/movies','film',true);await pages('/rated/tv','serie',true);
+    await pages('/watchlist/movies','film',false);await pages('/watchlist/tv','serie',false);
+    return {list:Object.keys(out).map(function(k){return out[k]}),skipped:0,who:acc.username||''};
+  }
+  /* unisce senza mai cancellare: crea i nuovi, completa i vuoti degli esistenti */
+  async function syApply(list){
+    var A={},B={};
+    items.forEach(function(i){A[i.cat+'|'+nrm(i.title)+'|'+nrm(i.credit||'')]=i;if(i.cat==='film'||i.cat==='serie')(B[i.cat+'|'+nrm(i.title)]=B[i.cat+'|'+nrm(i.title)]||[]).push(i)});
+    var made=0,upd=0,same=0,jobs=[],now=Date.now(),seen={};
+    list.forEach(function(d,k){
+      var key=d.cat+'|'+nrm(d.title)+'|'+nrm(d.credit||'');
+      var ex=A[key];
+      if(!ex&&(d.cat==='film'||d.cat==='serie')){var c=B[d.cat+'|'+nrm(d.title)]||[];ex=c.filter(function(i){return !i.year||!d.year||i.year===d.year})[0]||null}
+      if(seen[key]&&!ex)return;seen[key]=1;
+      if(!ex){
+        var nd={cat:d.cat,title:d.title.slice(0,120),credit:(d.credit||'').slice(0,120),status:d.status,prog:d.prog,createdAt:now+k};
+        if(d.year)nd.year=d.year;if(d.cover)nd.coverId=d.cover;if(d.rating)nd.rating=d.rating;
+        var id=newId();A[key]=Object.assign({id:id},nd);jobs.push({id:id,d:nd});made++;return;
+      }
+      var p=Object.assign({},ex);delete p.id;var ch=false;
+      if(!p.year&&d.year){p.year=d.year;ch=true}
+      if(!p.coverId&&d.cover){p.coverId=d.cover;ch=true}
+      if(!p.rating&&d.rating){p.rating=d.rating;ch=true}
+      if(p.status==='wish'&&d.status==='own'){p.status='own';ch=true}
+      if(d.prog==='done'&&p.prog==='todo'&&d.status==='own'){p.prog='done';ch=true}
+      if(ch){jobs.push({id:ex.id,d:p});upd++}else same++;
+    });
+    for(var i=0;i<jobs.length;i+=10){
+      await Promise.all(jobs.slice(i,i+10).map(function(x){return db.doc('pieces/'+x.id).set(x.d)}));
+    }
+    if(jobs.length)setTimeout(sweepCovers,800);
+    return {made:made,upd:upd,same:same};
+  }
+  function syOpen(){
+    if(!SY.ui){
+      var ov=el('div','ov');ov.id='sy';ov.hidden=true;
+      var card=el('div','card');card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');card.id='syCard';
+      card.appendChild(el('h3',null,'Sincronizza'));
+      card.appendChild(el('p','st2','Porto qui la tua collezione Discogs e i tuoi film e serie TMDB. Non cancello mai nulla: aggiungo ciò che manca e completo i campi vuoti.'));
+      function row(id,t,d){var r=el('div','syrow');r.appendChild(el('b',null,t));r.appendChild(el('span','st2',d));var a=el('div','lkrow');a.id=id;r.appendChild(a);card.appendChild(r);return a}
+      var rd=row('syD','Discogs','CD e vinili della collezione e della lista dei desideri.');
+      var rt=row('syT','TMDB','Film e serie che hai votato (Visti) e quelli da vedere.');
+      var lg=el('p','st2');lg.id='syLog';lg.setAttribute('aria-live','polite');card.appendChild(lg);
+      var ac=el('div','acts');var cl=el('button','btn','Chiudi');cl.type='button';cl.id='syX';ac.appendChild(cl);card.appendChild(ac);
+      ov.appendChild(card);document.body.appendChild(ov);
+      cl.onclick=function(){ov.hidden=true};
+      ov.addEventListener('click',function(e){if(e.target===ov)ov.hidden=true});
+      document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!ov.hidden&&!SY.busy)ov.hidden=true});
+      SY.ui={ov:ov,rd:rd,rt:rt,lg:lg};
+    }
+    SY.ui.lg.textContent='';SY.ui.ov.hidden=false;syDraw();
+  }
+  function sySay(t){if(SY.ui)SY.ui.lg.textContent=t}
+  function syBtn(box,txt,fn,cls){var b=el('button','btn'+(cls?' '+cls:''),txt);b.type='button';b.onclick=function(){if(SY.busy)return;fn(b)};box.appendChild(b);return b}
+  async function syDraw(){
+    var u=SY.ui;u.rd.textContent='';u.rt.textContent='';
+    var dk=await getKey('discogs'),tk=await getKey('tmdb'),ts=await getKey('tmdb_session');
+    syBtn(u.rd,dk?'Sincronizza Discogs':'Collega Discogs',async function(){
+      if(!dk){var t=prompt('Incolla il tuo token personale Discogs (discogs.com > Settings > Developers > Generate token). Lo salvo nel tuo account, così vale su tutti i dispositivi.');if(!t)return;await setKey('discogs',t.trim())}
+      syRun('Discogs',syDiscogs);
+    });
+    if(ts){
+      syBtn(u.rt,'Sincronizza TMDB',function(){syRun('TMDB',syTmdb)});
+      syBtn(u.rt,'Scollega',async function(){await setKey('tmdb_session','');KEYS.tmdb_session=null;localStorage.removeItem('k_tmdb_session');try{await SB.from('user_keys').delete().eq('name','tmdb_session')}catch(e){}syDraw()},'g');
+    }else if(SY.tmTok){
+      var a=el('a','btn','1. Autorizza su TMDB');a.href='https://www.themoviedb.org/authenticate/'+SY.tmTok;a.target='_blank';a.rel='noopener';a.style.textDecoration='none';u.rt.appendChild(a);
+      syBtn(u.rt,'2. Ho autorizzato',async function(){
+        try{
+          sySay('TMDB: confermo il collegamento…');
+          var s=await tmReq('/authentication/session/new',{},'POST',{request_token:SY.tmTok});
+          if(!s.success)throw new Error('no');
+          await setKey('tmdb_session',s.session_id);SY.tmTok=null;await syDraw();syRun('TMDB',syTmdb);
+        }catch(e){sySay('Non risulta ancora autorizzato: apri il link, tocca "Approva" su TMDB, poi riprova.')}
+      },'p');
+    }else{
+      syBtn(u.rt,tk?'Collega account TMDB':'Imposta chiave TMDB',async function(){
+        var k=await getKey('tmdb');
+        if(!k){var t=prompt('Incolla la tua chiave TMDB (themoviedb.org > Impostazioni > API: va bene sia la chiave API sia il token di lettura). Lo salvo nel tuo account.');if(!t)return;await setKey('tmdb',t.trim())}
+        try{var r=await tmReq('/authentication/token/new');SY.tmTok=r.request_token;sySay('Apri il link, approva l’accesso su TMDB, poi torna qui e tocca “Ho autorizzato”.');syDraw()}
+        catch(e){sySay('TMDB non ha accettato la chiave. Controllala e riprova.')}
+      });
+    }
+  }
+  async function syRun(name,fn){
+    SY.busy=true;var bs=SY.ui.ov.querySelectorAll('button');bs.forEach(function(b){b.disabled=true});
+    try{
+      var r=await fn(sySay);
+      sySay(name+': applico '+r.list.length+' elementi…');
+      var a=await syApply(r.list);
+      sySay(name+': '+a.made+' nuovi, '+a.upd+' completati, '+a.same+' già presenti'+(r.skipped?' ('+r.skipped+' saltati: formato diverso da CD e vinile)':'')+'.');
+    }catch(e){
+      var m=e&&e.message||'';
+      sySay(m==='notoken'?'Manca la chiave: tocca il pulsante per inserirla.':(e&&e.status===401?name+' non ha accettato la chiave: rimettila e riprova.':(e&&e.status===404?name+': profilo o elenco non trovato.':name+': non sono riuscito a leggere i dati ('+(m||'errore')+'). Riprova tra poco.')));
+    }
+    SY.busy=false;SY.ui.ov.querySelectorAll('button').forEach(function(b){b.disabled=false});
+  }
   (async function(){
     try{
       if(!window.claude||!window.claude.use){throw new Error('no runtime')}
@@ -1537,7 +1698,7 @@
     }catch(e){db=null}
     await SPREADY;$('look').hidden=false;
     if(localStorage.getItem('sp_new')){localStorage.removeItem('sp_new');showNote('Spotify collegato. Apri un disco e tocca Riproduci su Spotify.')}
-    var xb=el('button','pill ic');xb.type='button';xb.setAttribute('aria-label','Esci');xb.innerHTML=IC_EXIT;xb.onclick=async function(){await SB.auth.signOut();localStorage.removeItem('sp_tok');location.reload()};$('addBtn').parentNode.appendChild(xb);
+    var xb=el('button','pill ic');xb.type='button';xb.setAttribute('aria-label','Esci');xb.innerHTML=IC_EXIT;xb.onclick=async function(){await SB.auth.signOut();localStorage.removeItem('sp_tok');location.reload()};var syb=el('button','pill ic');syb.type='button';syb.id='syBtn';syb.setAttribute('aria-label','Sincronizza con Discogs e TMDB');syb.innerHTML=IC_SYNC;syb.onclick=syOpen;$('addBtn').parentNode.appendChild(syb);$('addBtn').parentNode.appendChild(xb);
     if(!assets)$('coverBox').hidden=true;
     if(!db){clearTimeout(timer);ready=true;showNote('Non riesco a collegarmi al database. Ricarica la pagina.');render();return}
     var first=true;
