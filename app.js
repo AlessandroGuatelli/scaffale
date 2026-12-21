@@ -6,8 +6,9 @@
     if(/^https?:/.test(id))return id;
     return SB_URL+'/storage/v1/object/public/covers/'+String(id).split('/').map(encodeURIComponent).join('/');
   }
-  function toRow(id,d){return {id:id,cat:d.cat,title:d.title,credit:d.credit||'',year:d.year||null,status:d.status||null,prog:d.prog||'todo',rating:d.rating||null,plays:d.plays||0,cover:d.coverId||null,spotify_url:d.spotifyUrl||null,created_at:new Date(d.createdAt||Date.now()).toISOString()}}
-  function fromRow(r){var o={id:r.id,cat:r.cat,title:r.title,credit:r.credit||'',status:r.status,prog:r.prog,plays:r.plays||0,createdAt:Date.parse(r.created_at)};if(r.year)o.year=r.year;if(r.rating)o.rating=r.rating;if(r.cover)o.coverId=r.cover;if(r.spotify_url)o.spotifyUrl=r.spotify_url;return o}
+  var XKEYS=['pages','pageNow','publisher','genre','quotes','vTot','vOwn','vRead'];
+  function toRow(id,d){var ex={};XKEYS.forEach(function(k){var v=d[k];if(v==null||v===''||(Array.isArray(v)&&!v.length))return;ex[k]=v});return {extra:ex,id:id,cat:d.cat,title:d.title,credit:d.credit||'',year:d.year||null,status:d.status||null,prog:d.prog||'todo',rating:d.rating||null,plays:d.plays||0,cover:d.coverId||null,spotify_url:d.spotifyUrl||null,created_at:new Date(d.createdAt||Date.now()).toISOString()}}
+  function fromRow(r){var o={id:r.id,cat:r.cat,title:r.title,credit:r.credit||'',status:r.status,prog:r.prog,plays:r.plays||0,createdAt:Date.parse(r.created_at)};if(r.year)o.year=r.year;if(r.rating)o.rating=r.rating;if(r.cover)o.coverId=r.cover;if(r.spotify_url)o.spotifyUrl=r.spotify_url;if(r.extra&&typeof r.extra==='object')XKEYS.forEach(function(k){if(r.extra[k]!=null)o[k]=r.extra[k]});return o}
   function emit(){var snap={docs:Array.from(CACHE.values()).map(function(it){return {id:it.id,data:function(){var o=Object.assign({},it);delete o.id;return o}}})};SUBS.forEach(function(f){f(snap)})}
   async function loadAll(){var r=await SB.from('pieces').select('*').limit(2000);if(r.error)throw r.error;CACHE.clear();r.data.forEach(function(x){CACHE.set(x.id,fromRow(x))})}
   var dbShim={
@@ -59,7 +60,7 @@
   var CATS=[
     {id:'libri',name:'Libri',short:'Libri',credit:'Autore',ratio:'2 / 3',iw:'clamp(140px,38vw,215px)',
      pal:[['#2F4A3E','#F4F2EE'],['#7A2E2E','#F4F2EE'],['#2B3A55','#F4F2EE'],['#5A4630','#F4F2EE'],['#3E2F4F','#F4F2EE'],['#E9DCCB','#17171A']]},
-    {id:'manga',name:'Manga',short:'Manga',credit:'Autore',ratio:'2 / 3',iw:'clamp(140px,38vw,215px)',
+    {id:'manga',name:'Manga',short:'Manga',credit:'Mangaka',ratio:'11 / 16',iw:'clamp(128px,35vw,196px)',
      pal:[['#2B2D42','#F2EBDD'],['#8D2B2B','#F2EBDD'],['#1F3B4D','#F2EBDD'],['#3F3A2E','#F2EBDD'],['#4A2A5B','#F2EBDD'],['#F1E4C8','#17171A']]},
     {id:'film',name:'Film',short:'Film',credit:'Regista',ratio:'2 / 3',iw:'clamp(140px,38vw,215px)',
      pal:[['#2B2118','#F2EBDD'],['#5A1F1F','#F2EBDD'],['#16283D','#F2EBDD'],['#3B3A1C','#F2EBDD'],['#1F1F24','#F2EBDD'],['#E8D9B5','#17171A']]},
@@ -125,6 +126,8 @@
   function infoLine(it){
     var p=[];if(it.credit)p.push(it.credit);if(it.year)p.push(it.year);if(it.rating)p.push(stars(it.rating));
     if(it.prog==='doing'||it.prog==='done')p.push(PROG[it.cat][it.prog==='doing'?1:2]);
+    if(it.cat==='libri'&&it.pageNow&&it.prog!=='done')p.push('p. '+it.pageNow+(it.pages?'/'+it.pages:''));
+    if(it.cat==='manga'&&(it.vTot||it.vOwn||it.vRead))p.push('vol. '+(it.vRead||0)+(it.vTot?'/'+it.vTot:'')+' letti');
     if(it.status==='wish')p.push('Lista desideri');
     return p.join(' · ');
   }
@@ -283,7 +286,7 @@
   /* ---------- copertina ---------- */
   function coverNode(it){
     var col=colors(it);
-    var cv=el('div','cv');cv.style.background=col.bg;cv.style.color=col.fg;
+    var cv=el('div','cv');cv.dataset.cat=it.cat;cv.style.background=col.bg;cv.style.color=col.fg;
     if(it.coverId){var im=document.createElement('img');im.alt='';im.src=coverUrl(it.coverId);cv.appendChild(im);return cv}
     if(it.cat==='vinili'||it.cat==='cd'){
       var d=el('div','dk');d.style.cssText='right:-24%;top:20%;width:72%;aspect-ratio:1/1;'+(it.cat==='vinili'?'background:rgba(0,0,0,.8)':'border:1.5px solid currentColor;opacity:.45');cv.appendChild(d);
@@ -367,7 +370,8 @@
           b.setAttribute('aria-label',it.title+(it.credit?', '+it.credit:''));
           var cv=coverNode(it);b.appendChild(cv);
           var im=cv.querySelector('img');if(im)im.loading='lazy';
-          b.appendChild(el('span','g2t',it.title));
+          b.appendChild(el('span','g2t',it.title+(it.cat==='manga'&&(it.vRead||it.vTot)?' \u00b7 vol. '+(it.vRead||0)+(it.vTot?'/'+it.vTot:''):'')));
+          if(it.cat==='libri'&&it.pages&&it.pageNow&&it.prog!=='done'){var bar=el('i','g2p');bar.style.setProperty('--p',Math.min(100,Math.round(it.pageNow/it.pages*100))+'%');b.appendChild(bar)}
           if(it.status==='wish')b.appendChild(el('span','badge','Desideri'));
           b.onclick=function(){activeId[c.id]=it.id;openHold(it,b)};
           g.insertBefore(b,more);
@@ -532,7 +536,7 @@
       for(var li=0;li<3;li++)leaves.push(leaf(W,Hh,D/2-0.8-li*0.6,paper(it,false),paper(it,false)));
       faces=faces.concat(leaves);
     }else if(it.cat==='manga'){
-      W=170;Hh=255;D=20;
+      W=150;Hh=218;D=15;
       faces=box(W,Hh,D,{front:coverNode(it),backBg:col.bg,back:backText(it,col),leftBg:col.bg,leftF:'brightness(.85)',left:vtext(it,col),sideBg:edge,topBg:edgeT});
     }else if(it.cat==='film'||it.cat==='serie'){
       var thick=it.cat==='serie'?24:14;W=190;Hh=285;D=thick;
@@ -578,12 +582,73 @@
       [['todo',0],['doing',1],['done',2]].forEach(function(p){var b=el('button',(it.prog||'todo')===p[0]?'on':'',PROG[it.cat][p[1]]);b.type='button';b.onclick=function(){holdSave({prog:p[0]})};pg.appendChild(b)});
       q.appendChild(pg);
     }
+    function stepper(label,get,step,set,max){
+      var w=el('div','stp');w.appendChild(el('span','',label));
+      var m=el('button','','\u2212');m.type='button';m.setAttribute('aria-label','Meno');
+      var v=el('b','',String(get()||0)+(max?'/'+max:''));
+      var p=el('button','','+');p.type='button';p.setAttribute('aria-label','Pi\u00f9');
+      m.onclick=function(){set(Math.max(0,(get()||0)-step))};
+      p.onclick=function(){var n=(get()||0)+step;set(max?Math.min(max,n):n)};
+      w.appendChild(m);w.appendChild(v);w.appendChild(p);return w;
+    }
+    if(it.cat==='libri'){
+      q.appendChild(stepper('Pagina',function(){return it.pageNow},10,function(n){var d={pageNow:n};if(it.prog==='todo'&&n>0)d.prog='doing';if(it.pages&&n>=it.pages)d.prog='done';holdSave(d)},it.pages));
+      if(it.pages){var bar=el('i','pbar');bar.style.setProperty('--p',Math.min(100,Math.round((it.pageNow||0)/it.pages*100))+'%');q.appendChild(bar)}
+    }
+    if(it.cat==='manga'){
+      q.appendChild(stepper('Letti',function(){return it.vRead},1,function(n){var d={vRead:n};if(it.vOwn!=null&&it.vOwn<n)d.vOwn=n;if(it.prog==='todo'&&n>0)d.prog='doing';if(it.vTot&&n>=it.vTot)d.prog='done';holdSave(d)},it.vTot));
+      q.appendChild(stepper('Posseduti',function(){return it.vOwn},1,function(n){var d={vOwn:n};if(it.vRead>n)d.vRead=n;holdSave(d)},it.vTot));
+    }
+    var xb=$('hExtra');xb.hidden=!(it.cat==='libri'||it.cat==='manga');
+    xb.textContent=it.cat==='manga'?'Volumi':'Citazioni'+(it.quotes&&it.quotes.length?' ('+it.quotes.length+')':'');
   }
   function holdSave(patch){
     var it=holdItem;if(!it)return;Object.keys(patch).forEach(function(k){if(patch[k]===0&&k==='rating')delete it[k];else it[k]=patch[k]});
     if(db&&it.id){try{db.doc('pieces/'+it.id).set(dataOf(it)).catch(function(){})}catch(e){}}
-    holdQuick(it);$('hs').textContent=infoLine(it);if(SFX&&SFX.tick){SFX.tick();buzz(8)}
+    holdQuick(it);$('hs').textContent=infoLine(it);if(SFX&&SFX.tick){SFX.tick();buzz(8)}if(!$('hSheet').classList.contains('on'))return;if(holdSheetKind==='vol')volSheet(it);else if(holdSheetKind==='quo')quoSheet(it);
   }
+  var holdSheetKind='';
+  function volSheet(it){
+    holdSheetKind='vol';var b=$('hSheetBody');b.textContent='';
+    b.appendChild(el('h4','','Volumi'));
+    var n=Math.max(it.vTot||0,it.vOwn||0,it.vRead||0);
+    b.appendChild(el('div','sub',n?('Letti '+(it.vRead||0)+' \u00b7 posseduti '+(it.vOwn||0)+(it.vTot?' \u00b7 totali '+it.vTot:'')):'Imposta i volumi da Modifica.'));
+    if(!n){$('hSheet').classList.add('on');return}
+    var g=el('div','vgrid');
+    for(var i=1;i<=n;i++)(function(i){
+      var cls='vc'+(i<=(it.vRead||0)?' rd':'')+(i<=(it.vOwn||0)?' ow':'');
+      var v=el('button',cls,String(i));v.type='button';v.setAttribute('aria-label','Volume '+i+(i<=(it.vRead||0)?', letto':i<=(it.vOwn||0)?', posseduto':', mancante'));
+      v.onclick=function(){
+        var d={};
+        if(i<=(it.vRead||0))d.vRead=i-1;
+        else if(i<=(it.vOwn||0)){d.vRead=i}
+        else{d.vOwn=i}
+        if(d.vRead!=null&&d.vRead>(d.vOwn!=null?d.vOwn:it.vOwn||0))d.vOwn=d.vRead;
+        if(d.vRead>0&&it.prog==='todo')d.prog='doing';
+        holdSave(d);
+      };
+      g.appendChild(v);
+    })(i);
+    b.appendChild(g);
+    b.appendChild(el('div','sub','Tocca: mancante \u2192 posseduto \u2192 letto. Tocca un volume letto per riportarlo indietro.'));
+    $('hSheet').classList.add('on');$('hSheet').scrollTop=0;
+  }
+  function quoSheet(it){
+    holdSheetKind='quo';var b=$('hSheetBody');b.textContent='';
+    b.appendChild(el('h4','','Citazioni'));b.appendChild(el('div','sub',it.title));
+    var ls=el('div','qlist');(it.quotes||[]).forEach(function(t,i){
+      var r=el('div','qi');r.appendChild(el('p','',t));
+      var x=el('button','qx','\u2715');x.type='button';x.setAttribute('aria-label','Elimina citazione');x.onclick=function(){var a=(it.quotes||[]).slice();a.splice(i,1);holdSave({quotes:a})};
+      r.appendChild(x);ls.appendChild(r)});
+    if(!(it.quotes||[]).length)ls.appendChild(el('div','sub','Nessuna citazione ancora.'));
+    b.appendChild(ls);
+    var ta=el('textarea','qta');ta.rows=3;ta.maxLength=400;ta.placeholder='Scrivi una frase che ti \u00e8 piaciuta\u2026';ta.setAttribute('aria-label','Nuova citazione');
+    var add=el('button','pill p','Aggiungi');add.type='button';
+    add.onclick=function(){var t=ta.value.trim();if(!t)return;holdSave({quotes:(it.quotes||[]).concat([t])})};
+    b.appendChild(ta);b.appendChild(add);
+    $('hSheet').classList.add('on');
+  }
+  $('hExtra').onclick=function(){if(!holdItem)return;if(holdItem.cat==='manga')volSheet(holdItem);else quoSheet(holdItem)};
   function holdNav(d){
     if(!holdItem)return;var L=holdList(holdItem),i=L.findIndex(function(x){return x.id===holdItem.id})+d;
     if(i<0||i>=L.length)return;$('hSheet').classList.remove('on');openHold(L[i]);
@@ -673,7 +738,7 @@
     DET[it.id]=o;return o;
   }
   function openSheet(it){
-    var b=$('hSheetBody');b.textContent='';
+    holdSheetKind='';var b=$('hSheetBody');b.textContent='';
     b.appendChild(el('h4','',it.title));b.appendChild(el('div','sub',[it.credit,it.year].filter(Boolean).join(' \u00b7 ')));
     var kv=el('dl','kv');
     function row(k,v){if(v==null||v==='')return;kv.appendChild(el('dt','',k));kv.appendChild(el('dd','',String(v)))}
@@ -743,9 +808,24 @@
     $('file').value='';$('del').hidden=!it;$('del').textContent='Elimina';
     var p=$('prev');if(coverId){p.src=coverUrl(coverId);p.hidden=false}else{p.hidden=true;p.removeAttribute('src')}
     $('coverBox').hidden=!assets;
-    setCreditLabel();cdOnly();$('ov').hidden=false;
+    setCreditLabel();cdOnly();xFill(it);$('ov').hidden=false;
     if(!it)$('title').focus();
   }
+  var XMAP={libri:[['pages','Pagine totali'],['pageNow','Pagina a cui sei'],['publisher','Editore'],['genre','Genere']],manga:[['vTot','Volumi totali'],['vOwn','Volumi posseduti'],['vRead','Volumi letti'],['publisher','Editore']]};
+  function xFill(it){
+    var cv=$('cat').value,m=XMAP[cv],box=$('xBox');box.hidden=!m;if(!m)return;
+    box.querySelector('summary').textContent=cv==='manga'?'Volumi e serie':'Pagine e dettagli';
+    for(var i=0;i<4;i++){var lab=$('xl'+i),inp=$('xi'+i);lab.firstChild.textContent=m[i][0]?m[i][1]:'';inp.type=(m[i][0]==='publisher'||m[i][0]==='genre')?'text':'number';inp.min=0;inp.value=it&&it[m[i][0]]!=null&&it.cat===cv?it[m[i][0]]:'';inp.dataset.k=m[i][0]}
+  }
+  function xRead(data){
+    var m=XMAP[data.cat];if(!m)return;
+    for(var i=0;i<4;i++){var inp=$('xi'+i),k=m[i][0],v=inp.value.trim();if(v==='')delete data[k];else data[k]=(k==='publisher'||k==='genre')?v:Math.max(0,parseInt(v,10)||0)}
+    if(data.cat==='libri'&&data.pages&&data.pageNow>data.pages)data.pageNow=data.pages;
+    if(data.cat==='manga'&&data.vTot&&data.vRead>data.vTot)data.vRead=data.vTot;
+    if(data.cat!=='libri'){delete data.pages;delete data.pageNow;delete data.genre;delete data.quotes}
+    if(data.cat!=='manga'){delete data.vTot;delete data.vOwn;delete data.vRead}
+  }
+  $('cat').addEventListener('change',function(){xFill(editing)});
   function closeForm(){$('ov').hidden=true;editing=null;if(typeof resetLook==='function')resetLook()}
   function shrink(file){
     return createImageBitmap(file).then(function(bmp){
@@ -1202,13 +1282,19 @@
     }
     RX.raf=requestAnimationFrame(rxLoop);
   }
+  function rxQuote(it){
+    var old=RX.el.querySelector('.xq');if(old)old.remove();
+    if(it.cat!=='libri'||!it.quotes||!it.quotes.length)return;
+    var cap=RX.el.querySelector('.xcap');if(!cap)return;
+    var q=el('blockquote','xq','\u201c'+it.quotes[Math.floor(Math.random()*it.quotes.length)]+'\u201d');cap.appendChild(q);
+  }
   function openRx(it){
     it=it||RX.item;if(!it||!RXN[it.cat])return;
     if(!RX.el)rxMake();
     RX.item=it;activeId[it.cat]=it.id;RX.dustOn=null;
     RX.el.hidden=false;RX.el.classList.remove('in');RX.el.classList.toggle('fx',fxOn);
     document.documentElement.classList.add('inroom');
-    RX.open=true;rxFill(it);RX.el.classList.remove('in');void RX.el.offsetWidth;requestAnimationFrame(function(){RX.el.classList.add('in')});
+    RX.open=true;rxFill(it);rxQuote(it);RX.el.classList.remove('in');void RX.el.offsetWidth;requestAnimationFrame(function(){RX.el.classList.add('in')});
     if(it.cat==='serie')setTimeout(function(){rxStatic();rxNoise(520)},350);
     cancelAnimationFrame(RX.raf);RX.raf=requestAnimationFrame(rxLoop);
     if(SFX){SFX.whoosh(false);setTimeout(SFX.thud,650)}buzz(20);
@@ -1428,7 +1514,9 @@
     var y=parseInt($('year').value,10);
     var data={cat:$('cat').value,title:title,credit:$('credit').value.trim(),status:$('status').value,createdAt:editing&&editing.createdAt?editing.createdAt:Date.now()};
     if(y)data.year=y;if(coverId)data.coverId=coverId;
-    data.prog=$('prog').value;if(rate)data.rating=rate;if(editing&&editing.plays)data.plays=editing.plays;
+    data.prog=$('prog').value;if(rate)data.rating=rate;
+    if(editing)XKEYS.forEach(function(k){if(editing[k]!=null)data[k]=editing[k]});
+    xRead(data);if(editing&&editing.plays)data.plays=editing.plays;
     if(editing&&editing.spotifyUrl&&editing.title===data.title&&(editing.credit||'')===data.credit&&editing.cat===data.cat)data.spotifyUrl=editing.spotifyUrl;
     var id=editing?editing.id:newId();
     var celebrate=(rate===5&&!(editing&&editing.rating===5))||(data.prog==='done'&&!(editing&&editing.prog==='done'));
