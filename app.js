@@ -7,7 +7,7 @@
     if(/^https?:/.test(id))return id;
     return SB_URL+'/storage/v1/object/public/covers/'+String(id).split('/').map(encodeURIComponent).join('/');
   }
-  var XKEYS=['saga','pages','pageNow','publisher','genre','quotes','vTot','vOwn','vRead','note','dStart','dEnd','sSeason','sEp','platform','cond','price','value','favT','loanTo','loanDate','tags','tk','tkd'];
+  var XKEYS=['saga','pages','pageNow','publisher','genre','quotes','vTot','vOwn','vRead','note','dStart','dEnd','sSeason','sEp','platform','cond','price','value','favT','loanTo','loanDate','tags','tk','tkd','trl','gig'];
   function toRow(id,d){var ex={};XKEYS.forEach(function(k){var v=d[k];if(v==null||v===''||(Array.isArray(v)&&!v.length))return;ex[k]=v});return {extra:ex,id:id,cat:d.cat,title:d.title,credit:d.credit||'',year:d.year||null,status:d.status||null,prog:d.prog||'todo',rating:d.rating||null,plays:d.plays||0,cover:d.coverId||null,spotify_url:d.spotifyUrl||null,created_at:new Date(d.createdAt||Date.now()).toISOString()}}
   function fromRow(r){var o={id:r.id,cat:r.cat,title:r.title,credit:r.credit||'',status:r.status,prog:r.prog,plays:r.plays||0,createdAt:Date.parse(r.created_at)};if(r.year)o.year=r.year;if(r.rating)o.rating=r.rating;if(r.cover)o.coverId=r.cover;if(r.spotify_url)o.spotifyUrl=r.spotify_url;if(r.extra&&typeof r.extra==='object')XKEYS.forEach(function(k){if(r.extra[k]!=null)o[k]=r.extra[k]});return o}
   function emit(){var snap={docs:Array.from(CACHE.values()).map(function(it){return {id:it.id,data:function(){var o=Object.assign({},it);delete o.id;return o}}})};SUBS.forEach(function(f){f(snap)})}
@@ -1328,10 +1328,10 @@
     if(db&&it.id){try{db.doc('pieces/'+it.id).set(dataOf(it)).catch(function(){})}catch(e){}}
     if(CARD.open)cardDraw();
   }
-  function ticketClose(){if(!TK.box)return;var i=TK.box.querySelector('textarea');if(i&&(i.value.trim()||'')!==(TK.item.tk||''))tkSave(TK.item,{tk:i.value.trim()});TK.box.remove();TK.box=null;TK.item=null}
-  function ticketNav(d){var L=diary(),i=L.findIndex(function(x){return x.id===TK.item.id}),x=L[i+d];if(x)ticketOpen(x)}
+  function ticketClose(){if(!TK.box)return;var i=TK.box.querySelector('textarea');if(TK.kind==='gig'){var cur=fresh(TK.item).gig||{},v=gigRead(TK.box);if(cur.ok&&Object.keys(v).some(function(k){return v[k]!==(cur[k]||'')}))gigSave(TK.item,v)}else if(i&&(i.value.trim()||'')!==(TK.item.tk||''))tkSave(TK.item,{tk:i.value.trim()});TK.box.remove();TK.box=null;TK.item=null}
+  function ticketNav(d){var g=TK.kind==='gig',L=g?gigs():diary(),i=L.findIndex(function(x){return x.id===TK.item.id}),x=L[i+d];if(x)(g?gigOpen:ticketOpen)(x)}
   function ticketOpen(it,print){
-    if(PUB||!it)return;var id=it.id;ticketClose();it=fresh(it);TK.item=it;
+    if(PUB||!it)return;var id=it.id;ticketClose();it=fresh(it);TK.item=it;TK.kind='film';
     var o=el('div','tkov');o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label','Biglietto');TK.box=o;
     o.onclick=function(e){if(e.target===o)ticketClose()};
     var L=diary(),ix=L.findIndex(function(x){return x.id===it.id}),seen=ix>=0;
@@ -1358,29 +1358,94 @@
   window.addEventListener('keydown',function(e){
     if(!TK.box)return;var typing=/INPUT|TEXTAREA/.test(e.target.tagName);
     if(e.key==='Escape'){e.stopImmediatePropagation();ticketClose()}else if(!typing&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.stopImmediatePropagation();ticketNav(e.key==='ArrowLeft'?-1:1)}else e.stopImmediatePropagation()},true);
+  var YTID=/^[\w-]{11}$/;
+  function ytId(s){var m=String(s||'').trim().match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})(?![\w-])/);return m?m[1]:(YTID.test(String(s).trim())?String(s).trim():null)}
+  function tmdbTrailer(it){
+    function search(withYear){var q={query:it.title};if(withYear&&it.year)q.year=it.year;return tmKey('/search/movie',q).then(function(s){return (s&&s.results)||[]})}
+    function pick(v){var a=((v&&v.results)||[]).filter(function(x){return x.site==='YouTube'&&YTID.test(x.key)});
+      function best(l){return a.filter(function(x){return x.type===l&&x.iso_639_1==='it'})[0]||a.filter(function(x){return x.type===l})[0]}
+      var t=best('Trailer')||best('Teaser');return t?t.key:null}
+    return search(true).then(function(L){return L.length||!it.year?L:search(false)}).then(function(L){
+      if(!L.length)return null;
+      return tmKey('/movie/'+L[0].id+'/videos',{language:'it-IT',include_video_language:'it,en,null'}).then(pick)});
+  }
+  // ultima spiaggia: ricerca su YouTube (serve la chiave YouTube salvata dal proprietario)
+  function ytSearch(it){
+    return shared('youtube','/search',{q:[it.title,it.year,'trailer ita'].filter(Boolean).join(' ')}).then(function(d){
+      var r=((d&&d.items)||[]).map(function(x){return x.id&&x.id.videoId}).filter(function(k){return YTID.test(k||'')});return r[0]||null}).catch(function(){return null});
+  }
   function trailerKey(it){
-    var q={query:it.title};if(it.year)q.year=it.year;
-    return tmKey('/search/movie',q).then(function(s){var r=s&&s.results&&s.results[0];if(!r)return null;
-      function pick(v){var a=((v&&v.results)||[]).filter(function(x){return x.site==='YouTube'&&/^[\w-]{6,20}$/.test(x.key)});var t=a.filter(function(x){return x.type==='Trailer'})[0]||a.filter(function(x){return x.type==='Teaser'})[0];return t?t.key:null}
-      return tmKey('/movie/'+r.id+'/videos',{language:'it-IT'}).then(function(v){return pick(v)||tmKey('/movie/'+r.id+'/videos',{language:'en-US'}).then(pick)})});
+    var saved=fresh(it).trl;if(YTID.test(saved||''))return Promise.resolve(saved);
+    return tmdbTrailer(it).catch(function(){return null}).then(function(k){return k||ytSearch(it)}).then(function(k){if(k&&!PUB)tkSave(it,{trl:k});return k});
   }
   function trailerStop(){var f=document.getElementById('trv');if(f)f.remove();if(RX.el)RX.el.classList.remove('trailing','shut');if(SFX)SFX.duck(false)}
+  function trailerShow(it,k,btn){
+    var scr=RX.w.querySelector('.cscr'),old=document.getElementById('trv');if(old)old.remove();
+    var f=el('iframe');f.id='trv';f.title='Trailer di '+it.title;f.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';f.allowFullscreen=true;f.referrerPolicy='strict-origin-when-cross-origin';
+    f.src='https://www.youtube-nocookie.com/embed/'+k+'?autoplay=1&rel=0&playsinline=1';scr.appendChild(f);
+    RX.el.classList.add('trailing');btn.textContent='Ferma il trailer';if(SFX)SFX.duck(true);
+  }
+  // finestrella per incollare un link di YouTube: il video parte nel riquadro
+  function trailerPaste(it,btn,found){
+    var old=RX.w.querySelector('.ylp');if(old)old.remove();
+    var box=el('div','ylp'),f=el('input'),go=el('button','cb','Guarda qui'),a=el('a','ylk',found?'Cercane un altro su YouTube':'Trailer non trovato: cercalo su YouTube');
+    f.type='url';f.placeholder='Incolla il link di YouTube';f.setAttribute('aria-label','Link di YouTube');go.type='button';
+    a.href='https://www.youtube.com/results?search_query='+encodeURIComponent(it.title+' '+(it.year||'')+' trailer ita');a.target='_blank';a.rel='noopener';
+    function run(){var k=ytId(f.value);if(!k){f.value='';f.placeholder='Link non valido, riprova';return}if(!PUB)tkSave(it,{trl:k});box.remove();trailerShow(it,k,btn)}
+    go.onclick=run;f.onkeydown=function(e){e.stopPropagation();if(e.key==='Enter')run()};
+    box.appendChild(a);box.appendChild(f);box.appendChild(go);btn.parentNode.after(box);
+  }
   function trailerPlay(it,btn){
+    var old=RX.w.querySelector('.ylp,.yfix');if(old)old.remove();
     if(document.getElementById('trv')){trailerStop();btn.textContent='Guarda il trailer';return}
     btn.disabled=true;btn.textContent='Si spengono le luci\u2026';RX.el.classList.add('shut');
     var wait=new Promise(function(r){setTimeout(r,reduce?0:900)});
     Promise.all([trailerKey(it).catch(function(){return null}),wait]).then(function(z){
       if(!RX.open||RX.item.id!==it.id||!btn.isConnected)return;
-      var k=z[0],scr=RX.w.querySelector('.cscr');btn.disabled=false;RX.el.classList.remove('shut');
-      if(!k){btn.textContent='Guarda il trailer';
-        if(!RX.w.querySelector('.ylk')){var a=el('a','ylk','Trailer non trovato qui: cercalo su YouTube');a.href='https://www.youtube.com/results?search_query='+encodeURIComponent(it.title+' '+(it.year||'')+' trailer ita');a.target='_blank';a.rel='noopener';btn.parentNode.after(a)}
-        return}
-      var f=el('iframe');f.id='trv';f.title='Trailer di '+it.title;f.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';f.allowFullscreen=true;f.referrerPolicy='strict-origin-when-cross-origin';
-      f.src='https://www.youtube-nocookie.com/embed/'+k+'?autoplay=1&rel=0&playsinline=1';scr.appendChild(f);
-      RX.el.classList.add('trailing');btn.textContent='Ferma il trailer';if(SFX)SFX.duck(true);
+      var k=z[0];btn.disabled=false;RX.el.classList.remove('shut');
+      if(!k){btn.textContent='Guarda il trailer';trailerPaste(it,btn,false);return}
+      trailerShow(it,k,btn);
+      var fix=el('button','yfix','Non \u00e8 quello giusto?');fix.type='button';fix.onclick=function(){fix.remove();trailerPaste(it,btn,true)};btn.parentNode.after(fix);
     });
   }
 
+  /* ---------- biglietto dei concerti (CD e vinili) ---------- */
+  function isMusic(i){return i.cat==='cd'||i.cat==='vinili'}
+  function gigs(){return items.filter(function(i){return isMusic(i)&&i.gig&&i.gig.ok}).sort(function(a,b){return String(b.gig.d||'').localeCompare(String(a.gig.d||''))||a.title.localeCompare(b.title)})}
+  function gigSave(it,patch){
+    it=fresh(it);var g=Object.assign({},it.gig,patch);Object.keys(g).forEach(function(k){if(!g[k])delete g[k]});
+    tkSave(it,{gig:Object.keys(g).length?g:null});
+  }
+  function gigRead(o){var g={};[].forEach.call(o.querySelectorAll('[data-g]'),function(f){g[f.getAttribute('data-g')]=f.value.trim()});return g}
+  function gigOpen(it,print){
+    if(PUB||!it)return;var id=it.id;ticketClose();it=fresh(it);TK.item=it;TK.kind='gig';
+    var g=it.gig||{},done=!!g.ok,L=gigs(),ix=L.findIndex(function(x){return x.id===id});
+    var o=el('div','tkov');o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label','Biglietto del concerto');TK.box=o;
+    o.onclick=function(e){if(e.target===o)ticketClose()};
+    var t=el('div','tkt gig'+(print?' print':''));
+    var main=el('div','tkm');main.appendChild(el('span','tke','Concerto \u00b7 La mia collezione'));
+    main.appendChild(el('h3','',it.credit||it.title));main.appendChild(el('p','tks',it.credit?'Dal disco \u00ab'+it.title+'\u00bb':''));
+    function field(key,label,type,ph,val){
+      var w=el('label','tkf',label),f=el('input');f.type=type;f.value=val||'';f.setAttribute('data-g',key);if(ph)f.placeholder=ph;if(type==='text')f.maxLength=60;
+      if(type==='date')f.max=today();if(done)f.onchange=function(){var p={};p[key]=f.value.trim();gigSave(it,p)};w.appendChild(f);return w;
+    }
+    main.appendChild(field('d','Quando','date','',done?g.d:(g.d||today())));
+    var two=el('div','tk2');two.appendChild(field('place','Dove','text','Locale o stadio',g.place));two.appendChild(field('city','Citt\u00e0','text','Citt\u00e0',g.city));main.appendChild(two);
+    if(done){
+      var st=el('div','tkst');for(var n=1;n<=5;n++)(function(n){var b=el('button',(g.r||0)>=n?'on':'','\u2605');b.type='button';b.setAttribute('aria-label',n+' su 5');b.onclick=function(){var v=gigRead(o);v.r=g.r===n?0:n;gigSave(it,v);gigOpen(it)};st.appendChild(b)})(n);main.appendChild(st);
+      var ta=el('textarea');ta.rows=2;ta.maxLength=120;ta.value=g.note||'';ta.setAttribute('data-g','note');ta.placeholder='La canzone o il momento che ricordi\u2026';ta.setAttribute('aria-label','Il tuo ricordo');ta.onchange=function(){gigSave(it,{note:ta.value.trim()})};main.appendChild(ta);
+    }else{
+      var go=el('button','tkgo','C\u2019ero: stampa il biglietto');go.type='button';go.onclick=function(){var v=gigRead(o);v.ok=1;gigSave(it,v);gigOpen(it,true);if(SFX)SFX.page()};main.appendChild(go);
+    }
+    t.appendChild(main);var stub=el('div','tkb');stub.appendChild(el('span','','N.'));stub.appendChild(el('b','',done?String(L.length-ix).padStart(3,'0'):'\u2013'));stub.appendChild(el('span','','Ingresso'));t.appendChild(stub);o.appendChild(t);
+    var nav=el('div','tkn');
+    var pv=el('button','pill ic','\u2039');pv.type='button';pv.setAttribute('aria-label','Concerto pi\u00f9 recente');pv.disabled=ix<=0;pv.onclick=function(){ticketNav(-1)};
+    var nx=el('button','pill ic','\u203a');nx.type='button';nx.setAttribute('aria-label','Concerto precedente');nx.disabled=ix<0||ix>=L.length-1;nx.onclick=function(){ticketNav(1)};
+    var cl=el('button','pill','Chiudi');cl.type='button';cl.id='tkx';cl.onclick=ticketClose;
+    nav.appendChild(pv);nav.appendChild(cl);nav.appendChild(nx);o.appendChild(nav);
+    o.appendChild(el('p','tkc',done?'Concerto '+(ix+1)+' di '+L.length+' nel tuo diario':L.length+(L.length===1?' concerto':' concerti')+' nel tuo diario'));
+    document.body.appendChild(o);try{cl.focus()}catch(e){}
+  }
   /* ---------- scheda "tutto in vista": copertina a sinistra e riquadri; su telefono un riquadro alla volta ---------- */
   var CARD={open:false,el:null,item:null,tab:0,data:{},tok:0},cardQ=matchMedia('(min-width:900px) and (min-height:560px)');
   var HTTPS=/^https:\/\//;
@@ -1570,6 +1635,7 @@
       h.appendChild(kvList([['Scaffale',cat(it.cat).name],['Stato',it.status==='wish'?'Lista desideri':'Ce l\u2019ho'],['Voto',it.rating?stars(it.rating):''],['Aggiunto il',added],['Ascolti qui',it.plays],['Condizione',it.cond],
         ['Sono a',it.cat==='libri'&&it.pageNow?'pagina '+it.pageNow+(it.pages?' di '+it.pages:''):it.cat==='serie'&&it.sSeason?'S'+it.sSeason+' E'+(it.sEp||1):''],['Tag',(it.tags||[]).map(function(t){return '#'+t}).join('  ')]]));
       if(!PUB&&it.cat==='film'){var tb=el('button','pill','Il mio biglietto');tb.type='button';tb.onclick=function(){ticketOpen(it)};var tw=el('div','kac');tw.appendChild(tb);h.appendChild(tw)}
+      if(!PUB&&isMusic(it)){var gb=el('button','pill','Il mio concerto');gb.type='button';gb.onclick=function(){gigOpen(it)};var gw=el('div','kac');gw.appendChild(gb);h.appendChild(gw)}
       if(it.note){h.appendChild(el('h5','','Le tue note'));h.appendChild(el('p','ktx',it.note))}
       if(!PUB){var lb=el('div','loanbox');h.appendChild(lb);loanBox(it,lb);
         var lk=el('button','klk','Copia link a questa scheda');lk.type='button';lk.onclick=async function(){
@@ -2012,6 +2078,7 @@
     var r=await SB.rpc('is_owner').then(function(x){return x},function(){return {error:1}});
     if(r.error){box.appendChild(el('div','sub','Non disponibile ora.'));return}
     var np=el('input');np.type='password';np.placeholder='Nuova password (almeno 8)';np.setAttribute('aria-label','Nuova password');np.autocomplete='new-password';np.maxLength=72;box.appendChild(np);
+    if(r.data===true){var yk=el('button','pill','Chiave YouTube (trailer)');yk.type='button';yk.onclick=async function(){var v=prompt('Incolla la chiave API di YouTube (Google Cloud Console, \u201cYouTube Data API v3\u201d). Serve a trovare i trailer che mancano, per te e per i tuoi amici.');if(v&&v.trim()){await setKey('youtube',v.trim());yk.textContent='Chiave YouTube salvata'}};box.appendChild(yk)}
     var cpw=el('button','pill','Cambia password');cpw.type='button';box.appendChild(cpw);var cpm=el('div','sub');box.appendChild(cpm);
     cpw.onclick=async function(){if(np.value.length<8){cpm.textContent='Servono almeno 8 caratteri.';return}cpw.disabled=true;var q=await SB.auth.updateUser({password:np.value});cpw.disabled=false;if(q.error)cpm.textContent='Non riuscito: '+q.error.message;else{np.value='';cpm.textContent='Password cambiata.'}};
     var pl=el('a','sub','Informativa privacy');pl.href='privacy.html';pl.target='_blank';pl.rel='noopener';box.appendChild(pl);
@@ -2529,6 +2596,7 @@
     R.innerHTML=
     '<div class="rwall"><div class="rlamp"></div><div class="rfr l1"></div><div class="rfr l2"></div><div class="rfr r1"></div><div class="rfr r2"></div></div>'+
     '<button type="button" class="rx" id="rX" aria-label="Esci dalla sala">\u2039 Esci dalla sala</button>'+
+    (PUB?'':'<button type="button" class="rx rgig" id="rGig">\uD83C\uDFAB Concerto</button>')+
     '<div class="rsc"><div class="rcq">'+
       '<div class="rtop">'+
         '<div class="spk l"><i class="tw"></i><i class="wf"><b></b></i><i class="wf s"><b></b></i></div>'+
@@ -2558,6 +2626,7 @@
       '</div>'+
     '</div></div>';
     document.body.appendChild(R);room.el=R;
+    var gbt=R.querySelector('#rGig');if(gbt)gbt.onclick=function(){if(room.item)gigOpen(room.item)};
     ['rTi','rAr','rLab','rCLab','rTT','rCD','rDev','rVu1','rVu2','rL1','rL2','rPb','rPP','rVol','rSrc','rPrev','rNext','rDst','rX','rCdT'].forEach(function(k){room.r[k]=document.getElementById(k)});
     var r=room.r;r.rPP.innerHTML=IC_PLAY;
     r.rX.onclick=closeRoom;
@@ -3264,6 +3333,17 @@
     var ol=await jget(u);
     return (ol.docs||[]).map(function(r){return {title:r.title,credit:(r.author_name||[])[0]||'',year:r.first_publish_year||null,cover:r.cover_i?'https://covers.openlibrary.org/b/id/'+r.cover_i+'-L.jpg':null}});
   }
+  // Ripiego senza chiavi: se le altre fonti non trovano nulla, dati e copertina da Wikipedia
+  async function pWI(c,t){
+    var hint={film:'film',serie:'serie televisiva',libri:'romanzo',manga:'manga',cd:'album',vinili:'album'}[c];
+    var kind={film:/\bfilm\b/i,serie:/\bserie\b|miniserie|sitcom|anime/i,libri:/romanzo|libro|saggio|raccolta/i,manga:/manga|fumetto/i,cd:/\balbum\b|\bEP\b/i,vinili:/\balbum\b|\bEP\b/i}[c];
+    var d=await jget('https://it.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=8&prop=extracts%7Cpageimages&exintro=1&explaintext=1&exlimit=8&exsentences=2&piprop=thumbnail&pithumbsize=600&pilicense=any&gsrsearch='+encodeURIComponent(t+' '+hint));
+    var pg=(d.query&&d.query.pages)||{};
+    return Object.keys(pg).map(function(k){return pg[k]}).sort(function(a,b){return (a.index||0)-(b.index||0)}).filter(function(p){return kind.test((p.extract||'').slice(0,220))}).map(function(p){
+      var x=p.extract||'',yy=x.match(/\b(19|20)\d\d\b/),by=x.match(/(?:diretto da|scritto da|ideat[ao] da| di | dei | degli | del cantautore | della cantante | del gruppo musicale )\s*([A-ZÀ-Ý][\wÀ-ÿ'’.-]+(?: [A-ZÀ-Ý][\wÀ-ÿ'’.-]+){0,3})/),u=p.thumbnail&&p.thumbnail.source;
+      return {title:p.title.replace(/\s*\([^)]*\)$/,''),credit:by?by[1].replace(/\.$/,''):'',year:yy?+yy[0]:null,cover:u&&!/\.svg/i.test(u)?u:null};
+    });
+  }
   async function searchOnline(c,t,a,y,src){
     var q=(t+' '+a).trim(),code=NUM.test(t)?t.replace(/[\s-]/g,''):null,P=[];
     if(c==='cd'||c==='vinili'){
@@ -3283,12 +3363,10 @@
       if(code)P=[pGB(t,a,code),pOL(t,a,code)];
       else if(q)P=[pOL(t,a),pGB(t,a)];
     }
-    if(!P.length)return [];
     var res=await Promise.allSettled(P),out=[],bad=null;
     res.forEach(function(r){if(r.status==='fulfilled')out=out.concat(r.value||[]);else bad=bad||r.reason});
-    if(!out.length&&bad)throw bad;
     var nt=nrm(t),na=nrm(a),seen={};
-    return out.filter(function(r){
+    function clean(l){return l.filter(function(r){
       if(!r||!r.title)return false;
       if(!code){
         if(nt&&nrm(r.title).indexOf(nt)<0)return false;
@@ -3296,7 +3374,16 @@
       }
       if(y&&String(r.year)!==String(y))return false;
       var k=nrm(r.title)+'|'+nrm(r.credit);if(seen[k])return false;seen[k]=1;return true;
-    }).slice(0,10);
+    }).slice(0,10)}
+    var list=clean(out);
+    if(!list.length&&t&&!code){try{list=clean(await pWI(c,t))}catch(e){}}
+    if(!list.length&&bad)throw bad;
+    return list;
+  }
+  function googleRow(box,c,t,a,y){
+    var w={film:'film',serie:'serie tv',libri:'libro',manga:'manga',cd:'cd album',vinili:'vinile album'}[c]||'';
+    var l=el('a','sg');l.href='https://www.google.com/search?q='+encodeURIComponent([t,a,y,w].filter(Boolean).join(' '));l.target='_blank';l.rel='noopener';l.style.textDecoration='none';
+    l.appendChild(el('b','','Cerca su Google'));l.appendChild(el('span','','Si apre in un\u2019altra scheda'));box.appendChild(l);box.hidden=false;
   }
   function lookup(src){
     var c=$('cat').value,t=$('title').value.trim(),a=$('credit').value.trim(),y=$('year').value.trim();
@@ -3307,7 +3394,7 @@
       if(key!==lKey)return;
       lAuto=true;
       var box=$('sugg');box.textContent='';
-      if(!list.length){lstat('Non ho trovato corrispondenze. Puoi compilare a mano.');return}
+      if(!list.length){lstat('Non ho trovato corrispondenze. Puoi compilare a mano o cercare qui sotto.');googleRow(box,c,t,a,y);return}
       lstat('Tocca quello giusto per compilare gli altri campi.');
       if(!coverId||coverAuto){
         var pc=pickCover(list,t);
@@ -3338,7 +3425,7 @@
     }).catch(function(e){
       if(key!==lKey)return;
       if(e&&e.message==='notoken'){lstat('Qui la ricerca online non è disponibile.');return}
-      lstat('Ricerca non riuscita. Riprova.');
+      lstat('Ricerca non riuscita. Riprova, oppure cerca qui sotto.');var bx=$('sugg');bx.textContent='';googleRow(bx,c,t,a,y);
     });
   }
   $('look').onclick=function(){lookup()};$('look').textContent='Cerca i dati';

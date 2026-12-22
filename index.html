@@ -1351,6 +1351,18 @@ button.kep{cursor:pointer}.kep i{font-style:normal;color:var(--mute);min-width:2
 .tkb b{font:400 34px 'Instrument Serif',Georgia,serif;color:#2a2016;letter-spacing:0}
 .tkn{display:flex;gap:10px}.tkn .pill{color:#F2E8D5;border-color:rgba(242,232,213,.4);background:rgba(0,0,0,.3)}.tkn button:disabled{opacity:.3}
 .tkc{margin:0;color:#cdb893;font-size:12.5px}
+
+/* trailer da link e biglietto del concerto */
+.ylp{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;margin:6px auto 0;width:min(calc(100vw - 48px),520px);box-sizing:border-box;position:relative;z-index:2}
+.ylp .ylk{flex-basis:100%;text-align:center}
+.ylp input{flex:1;min-width:0;font:inherit;font-size:16px;color:var(--ink);background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:999px;padding:8px 14px}
+.yfix{display:block;margin:2px auto 0;background:none;border:0;color:var(--mute);font:inherit;font-size:12.5px;text-decoration:underline;cursor:pointer}
+.room .rx.rgig{left:auto;right:max(12px,env(safe-area-inset-right))}
+.tk2{display:flex;gap:8px}.tk2 label{flex:1;min-width:0}.tk2 input{width:100%;box-sizing:border-box}
+.tkt.gig{background:#E9E0F2}.tkt.gig .tkf input,.tkt.gig textarea{background:#f7f2fc;border-color:#b7a5cf}
+.tkt.gig{overflow-y:auto}
+.tkt.gig .tk2{flex-wrap:wrap}.tkt.gig .tk2 label{flex:1 1 150px}
+@media(max-width:500px){.tkt.gig .tkb{width:70px}.tkt.gig{-webkit-mask:none}}
 </style>
 <script src="app.js"></script>
 </body>
