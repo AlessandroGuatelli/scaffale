@@ -48,17 +48,28 @@ label.f[hidden]{display:none!important}
 .covpage[hidden]{display:none}
 html.cov-on{overflow:hidden}
 html.kb .covpage{bottom:var(--kb)}
-.cvbox{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.cvbox{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
 .cvhd{display:flex;align-items:center;gap:12px}
 .cvhd h3{margin:0;font-family:'Instrument Serif',Georgia,serif;font-size:30px}
 .cvbox p{margin:0}
 .cvb{display:flex;flex-wrap:wrap;gap:8px}
 .cvf[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.cvr{padding:14px 0;border-top:1px solid var(--soft)}
-.cvh{display:flex;gap:12px;align-items:center;margin-bottom:10px;overflow-wrap:anywhere}
-.cvh>div:last-child{min-width:0}
-.cvt{width:56px;flex:none}
-.cvt .cv{width:56px}
+.ct{width:100%;border-collapse:collapse}
+.ct th{text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);font-weight:600;padding:8px 6px;border-bottom:1.5px solid var(--line)}
+.ct td{padding:8px 6px;vertical-align:middle;overflow-wrap:anywhere}
+.ct .cvr{border-top:1px solid var(--soft)}
+.ct th:first-child,.ct td:first-child{padding-left:0;width:44px}
+.ct th:first-child{font-size:0}
+.ct th:last-child{text-align:right;padding-right:0}
+.ct .ct-r td:last-child{padding-right:0;width:1%}
+.ct-a{display:flex;gap:6px;justify-content:flex-end}
+.ct-a .pill{min-height:44px;min-width:44px;white-space:nowrap}
+.ct-m{display:none}
+.ct .ct-d td{padding:4px 0 16px;width:auto}
+.ct-d[hidden]{display:none}
+@media (max-width:699px){.ct .ct-x{display:none}.ct-m{display:block}}
+.cvt{width:44px;flex:none}
+.cvt .cv{width:44px}
 .cvt .ci{display:none}
 .cvw{display:flex;flex-direction:column;gap:8px}
 .cvup{display:inline-flex;align-items:center;cursor:pointer;margin:0}
