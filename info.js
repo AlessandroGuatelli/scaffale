@@ -104,7 +104,7 @@
       if(r.text&&r.lang==='en')english(body,sy,cut(r.text,1400),true);
       if(r.tracks&&r.tracks.length){body.appendChild(el('h4','','Tracce'));var ol=el('ol');r.tracks.forEach(function(t){ol.appendChild(el('li','',t))});body.appendChild(ol)}
       body.appendChild(el('h4','','Recensioni'));
-      if(!r.reviews.length)body.appendChild(el('p','mu',(it.cat==='film'||it.cat==='serie')&&!r.tmdb?'Per leggerle qui serve la chiave TMDB (Strumenti). Intanto usa i collegamenti qui sotto.':'Nessuna recensione da mostrare qui: usa i collegamenti qui sotto.'));
+      if(!r.reviews.length)body.appendChild(el('p','mu',(it.cat==='film'||it.cat==='serie')&&!r.tmdb?'Non sono riuscito a leggerle qui. Usa i collegamenti qui sotto.':'Nessuna recensione da mostrare qui: usa i collegamenti qui sotto.'));
       r.reviews.forEach(function(v){var d=el('div','irv');d.appendChild(el('b','',(v.who||'Anonimo')+(v.vote?' \u00b7 '+v.vote:'')));var tx=cut(plain(v.text),420),rp=el('p','',tx);d.appendChild(rp);english(d,rp,tx,false);d.appendChild(el('br'));if(web(v.url)){var a=el('a','mu','Leggi tutta');a.href=v.url;a.target='_blank';a.rel='noopener';d.appendChild(a)}body.appendChild(d)});
       var s=el('p','mu','Fonte: ');if(web(r.url)){var a=el('a','',r.src);a.href=r.url;a.target='_blank';a.rel='noopener';s.appendChild(a)}else s.appendChild(document.createTextNode(r.src));body.appendChild(s);
       if(r.tmdb)body.appendChild(el('p','mu','This product uses the TMDB API but is not endorsed or certified by TMDB.'));
