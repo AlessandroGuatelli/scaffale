@@ -47,7 +47,7 @@
     if(view==='club')return clubs(w,s,my);
     var t=el('div','theme');t.appendChild(el('small','','Tema della settimana dal '+mon.toLocaleDateString('it-IT',{day:'numeric',month:'long'})));t.appendChild(el('b','',theme));w.appendChild(t);
     var ta=el('textarea');ta.rows=3;ta.maxLength=800;ta.placeholder='La tua risposta';w.appendChild(ta);
-    var sel=el('select');sel.appendChild(new Option('Allega un titolo dalla tua collezione (facoltativo)',''));
+    var sel=el('select');sel.appendChild(new Option('Allega un titolo (facoltativo)',''));
     C.items().filter(function(i){return s.cats?s.cats.indexOf(i.cat)>=0:['libri','manga','film','serie'].indexOf(i.cat)<0}).map(function(i){return String(i.title||'').slice(0,200)}).filter(Boolean).sort(function(a,b){return a.localeCompare(b,'it')}).forEach(function(n){sel.appendChild(new Option(n,n))});
     w.appendChild(sel);
     var l=el('label','sp1'),ck=el('input');ck.type='checkbox';l.appendChild(ck);l.appendChild(el('span','','Contiene spoiler'));w.appendChild(l);

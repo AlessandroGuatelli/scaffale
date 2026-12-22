@@ -745,7 +745,8 @@ button,.pill,.it,.stat,a{touch-action:manipulation}
 #form .st2:empty{display:none}
 #form .acts{margin-top:2px}
 #form .lkrow .btn{min-height:38px;padding:0 14px;font-size:13px}
-#form .sugg{max-height:132px;overflow:auto}
+#form .sugg{max-height:none;overflow:visible}
+#form .sg{flex:none;padding-bottom:10px}
 @media (min-width:640px){.card#form{max-width:760px}#form .hw{grid-column:auto}}
 @media (max-height:760px){#form #covSt{display:none}#form #impLink{display:none}}
 @media (max-width:640px){.card#form{padding:16px 16px calc(env(safe-area-inset-bottom) + 16px);max-height:94vh}}
@@ -1117,7 +1118,8 @@ html.a1 .stage .rv{opacity:1;transform:none;filter:none}
 </style>
 <style>
 /* ===== ogni pagina in una schermata ===== */
-.pgx{height:100%;column-gap:28px;column-fill:auto;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-snap-type:x proximity}
+.pgx{height:100%;overflow:hidden;scrollbar-width:none;touch-action:pan-x pinch-zoom;box-sizing:border-box;padding-left:4px;padding-right:4px}
+.pgx::after{content:"";display:block;height:var(--pgpad,0px)}
 .pgx::-webkit-scrollbar{display:none}
 .pgx button,.pgx input,.pgx select,.pgx textarea,.pgx .post,.pgx .bar,.pgx .goal,.pgx li,.pgx .lrow2,.pgx label,.pgx canvas,.pgx img{break-inside:avoid}
 .pgx h4,.pgx h5,.pgx small{break-after:avoid}
@@ -1398,6 +1400,20 @@ button.kep{cursor:pointer}.kep i{font-style:normal;color:var(--mute);min-width:2
 }
 /* con la tastiera aperta i tasti restano in fondo al modulo, non coprono i campi */
 html.kb #form .acts,html.typing #form .acts{position:static}
+#spazi .pgx button+.lnk{margin-left:12px}
+#spazi .pgx select{text-overflow:ellipsis}
+
+/* scheda persona */
+.favov.per{z-index:35}.per .favhd h2{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.perbody{flex:1;min-height:0;width:100%;max-width:640px;margin:0 auto}.per .pgn{flex:none}
+.pertop{display:flex;gap:12px;align-items:flex-start}.pertop>i{width:92px;height:124px;flex:none;border-radius:12px;overflow:hidden;display:grid;place-items:center;background:var(--soft);font-style:normal;font-size:28px}.pertop img{width:100%;height:100%;object-fit:cover}
+.pertop p{margin:0;font-size:13.5px;line-height:1.45}.persum{color:var(--mute);font-size:13px;margin:10px 0 6px}
+.perw{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:6px 10px;margin-bottom:6px;border:1.5px solid var(--soft);border-radius:12px;background:var(--card);color:inherit;text-align:left;cursor:pointer}
+.perw span{flex:1;min-width:0;font-size:14px}.perw small{color:var(--mute)}.perw b{font-size:12px;font-weight:600;color:var(--mute);white-space:nowrap}.perw.own{border-color:var(--accent)}.perw.own b{color:var(--ink)}
+.kp.go,.favph .go,.favph>i{cursor:pointer}
+/* home: la copertina del giorno non viene mai tagliata; con la ricerca aperta si toglie */
+@media(max-width:899px){.a-app[data-v=home] .a-hero{flex:0 0 auto}.a-hero h2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+body:has(#sp:not([hidden])) .a-app[data-v=home] .a-hero{display:none}}
 </style>
 <script src="app.js"></script>
 </body>
