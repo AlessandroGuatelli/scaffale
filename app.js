@@ -727,7 +727,20 @@
       if(cur&&cur._its.length)requestAnimationFrame(function(){var i=Math.max(0,cur._act),b=cur._its[i];if(b){cur._flow.scrollLeft=b.offsetLeft+b.offsetWidth/2-cur._flow.clientWidth/2;updateFlow(cur)}});
       return;
     }
-    if(v==='home')appHome(box);else appPages(box,c);
+    if(v==='home'){if(stanzaOn())appRoom(box);else appHome(box)}else appPages(box,c);
+  }
+  /* home facoltativa "La tua stanza": spenta finché non la si attiva da Strumenti */
+  function stanzaOn(){try{return !PUB&&localStorage.getItem('stanza')==='1'}catch(e){return false}}
+  function appRoom(box){
+    box.dataset.v='stanza';
+    function draw(){
+      if(!box.isConnected||box.dataset.v!=='stanza')return;box.textContent='';
+      window.Stanza.render(box,{items:items,cats:CATS,cover:coverNode,colors:colors,open:openCard,go:appGo,add:function(c){if(ready)openForm(null,c)}});
+    }
+    if(window.Stanza)return draw();
+    if(document.getElementById('stanzaJs'))return;
+    var sc=document.createElement('script');sc.id='stanzaJs';sc.src='stanza.js';sc.onload=function(){if(AV.view==='home'&&!appFiltering())appRender()};
+    sc.onerror=function(){sc.remove();box.dataset.v='home';appHome(box)};document.body.appendChild(sc);
   }
   function appHome(box){
     var own=items.filter(function(i){return (i.status||'own')==='own'}),pool=(own.length?own:items).slice().sort(function(a,b){return a.id<b.id?-1:1});
@@ -2087,6 +2100,8 @@
     bt.type='button';bt.id='tkstSet';bt.onclick=function(){setKey('tkst',tkStyle()==='B'?'A':'B');btx()};btx();menu.appendChild(bt);
     var sy=el('button','tmfx','Sincronizza (Letterboxd, Discogs, TMDB)');sy.type='button';sy.id='sySet';sy.onclick=function(){toolsClose();syOpen()};if(!PUB)menu.appendChild(sy);
     var fb=el('button','tmfx','\u2665 Preferiti');fb.type='button';fb.onclick=function(){toolsClose();favOpen()};if(!PUB)menu.appendChild(fb);
+    var rb=el('button','tmfx'),rtx=function(){rb.textContent=stanzaOn()?'La tua stanza: attiva':'La tua stanza: disattivata';rb.setAttribute('aria-pressed',String(stanzaOn()))};
+    rb.type='button';rb.id='stanzaSet';rb.onclick=function(){try{localStorage.setItem('stanza',stanzaOn()?'0':'1')}catch(e){}rtx();toolsClose();appGo('home')};rtx();if(!PUB)menu.appendChild(rb);
     sb.type='button';sb.id='sndSet';sb.onclick=function(){SFX.set(!SFX.on);setKey('snd',SFX.on?'1':'0');stx()};stx();menu.appendChild(sb);
     back.onclick=function(){menu.hidden=false;view.hidden=true;back.hidden=true;title.textContent='Strumenti'};
   }
