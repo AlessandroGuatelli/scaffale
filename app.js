@@ -44,6 +44,38 @@
       if(j.access_token){localStorage.setItem('sp_tok',JSON.stringify({a:j.access_token,r:j.refresh_token,e:Date.now()+j.expires_in*1000}));localStorage.setItem('sp_new','1')}
     }catch(e){}
   })();
+  var INV='';try{INV=new URLSearchParams(location.search).get('invite');if(INV)localStorage.setItem('invite',INV)}catch(e){}
+  async function isMember(){try{var r=await SB.rpc('is_member');return r.error?true:r.data!==false}catch(e){return true}}
+  async function redeem(c){try{var r=await SB.rpc('redeem_invite',{c:c});return r.error?null:r.data===true}catch(e){return null}}
+  async function memberGate(){
+    if(await isMember()){try{localStorage.removeItem('invite')}catch(e){}return}
+    var saved='';try{saved=localStorage.getItem('invite')||''}catch(e){}
+    if(saved&&await redeem(saved)){try{localStorage.removeItem('invite')}catch(e){}return}
+    await new Promise(function(res){
+      var ov=document.getElementById('gate'),inp=document.getElementById('gcode'),er=document.getElementById('gerr');ov.hidden=false;inp.value=saved;
+      if(saved)er.textContent='Questo codice non è più valido. Chiedine uno nuovo.';
+      document.getElementById('gform').addEventListener('submit',async function(e){
+        e.preventDefault();var v=inp.value.trim();if(!v)return;er.textContent='Controllo\u2026';
+        var ok=await redeem(v);
+        if(ok){try{localStorage.removeItem('invite')}catch(x){}ov.hidden=true;res()}
+        else er.textContent=ok===false?'Codice non valido, già usato o scaduto.':'Non riesco a controllare il codice. Riprova.';
+      });
+      document.getElementById('gout').onclick=async function(){try{localStorage.removeItem('invite')}catch(e){}await SB.auth.signOut();location.reload()};
+      document.getElementById('gdel').onclick=function(){var b=this;if(!b.dataset.sure){b.dataset.sure='1';b.textContent='Tocca ancora per eliminare l\u2019account';return}deleteAccount(er)};
+    });
+  }
+  async function deleteAccount(log){
+    log.textContent='Elimino i tuoi dati\u2026';
+    try{
+      var bk=SB.storage.from('covers');
+      for(var n=0;n<50;n++){var l=await bk.list(UID,{limit:100});if(l.error||!l.data||!l.data.length)break;var rm=await bk.remove(l.data.map(function(f){return UID+'/'+f.name}));if(rm.error)break}
+      var r=await SB.rpc('delete_me');
+      if(r.error){log.textContent=/owner/.test(r.error.message)?'Sei il proprietario dell\u2019app: il tuo account non si elimina da qui.':'Non sono riuscito a eliminare l\u2019account. Riprova.';return}
+      try{await SB.auth.signOut({scope:'local'})}catch(e){}
+      try{Object.keys(localStorage).forEach(function(k){if(k==='pieces_cache_'+UID||/^(k_|sp_|nov_)/.test(k)||k==='goals'||k==='invite')localStorage.removeItem(k)})}catch(e){}
+      location.href=location.origin+location.pathname;
+    }catch(e){log.textContent='Non sono riuscito a eliminare l\u2019account. Riprova.'}
+  }
   var AUTH_READY=(async function(){
     if(PUB)return;
     var s=(await SB.auth.getSession()).data.session;
@@ -53,7 +85,8 @@
         function done(ses){UID=ses.user.id;ov.hidden=true;res()}
         async function go(up){
           var em=document.getElementById('aem').value.trim(),pw=document.getElementById('apw').value;
-          if(!em||pw.length<6){er.textContent='Inserisci email e una password di almeno 6 caratteri.';return}
+          if(!em||pw.length<6){er.textContent='Inserisci email o nickname e una password di almeno 6 caratteri.';return}
+          if(em.indexOf('@')<0){if(up){er.textContent='Per creare un account con nickname usa «Ho un invito».';return}em=em.toLowerCase()+'@scaffale.invalid'}
           er.textContent='Un attimo…';
           var r=up?await SB.auth.signUp({email:em,password:pw,options:{emailRedirectTo:location.origin+location.pathname}}):await SB.auth.signInWithPassword({email:em,password:pw});
           if(r.error){er.textContent=r.error.message==='Invalid login credentials'?'Email o password errate.':r.error.message;return}
@@ -61,6 +94,24 @@
         }
         document.getElementById('aform').addEventListener('submit',function(e){e.preventDefault();go(false)});
         document.getElementById('asu').onclick=function(){go(true)};
+        var af=document.getElementById('aform'),nf=document.getElementById('nform'),ne=document.getElementById('nerr'),nk=document.getElementById('nok');
+        function nickView(on){af.hidden=on;nf.hidden=!on}
+        document.getElementById('ank').onclick=function(){nickView(true)};
+        document.getElementById('nback').onclick=function(){nickView(false)};
+        if(INV){document.getElementById('ncode').value=INV;nickView(true)}
+        var WHY={code:'Codice non valido, già usato o scaduto.',nick:'Nickname: 3\u201320 caratteri, solo lettere, numeri, punto, trattino.',password:'La password deve avere da 8 a 72 caratteri.',taken:'Nickname già preso, scegline un altro.'};
+        nf.addEventListener('submit',async function(e){
+          e.preventDefault();
+          var nick=document.getElementById('nnick').value.trim(),pw=document.getElementById('npw').value;
+          nk.disabled=true;ne.textContent='Un attimo…';
+          try{
+            var r=await SB.functions.invoke('nick-signup',{body:{code:document.getElementById('ncode').value,nick:nick,password:pw}});
+            if(r.error){var j=null;try{j=await r.error.context.json()}catch(x){}ne.textContent=WHY[j&&j.error]||'Non riuscito, riprova tra poco.';return}
+            var l=await SB.auth.signInWithPassword({email:nick.toLowerCase()+'@scaffale.invalid',password:pw});
+            if(l.error){ne.textContent='Account creato: torna indietro e accedi con il nickname.';return}
+            localStorage.removeItem('invite');done(l.data.session);
+          }finally{nk.disabled=false}
+        });
         var gb=document.getElementById('agg');
         if(gb)gb.onclick=async function(){
           er.textContent='Ti porto su Google…';
@@ -69,6 +120,7 @@
         };
       });
     }else{UID=s.user.id}
+    await memberGate();
   })();
   window.claude={use:async function(n){await AUTH_READY;if(n==='db')return dbShim;if(n==='assets')return assetsShim;throw new Error('no')}};
 (function(){
@@ -482,6 +534,7 @@
   }
   function renderChrome(){
     var nav=$('nav');nav.textContent='';
+    if(!PUB){var zb=el('button','','Spazi');zb.type='button';zb.onclick=spaziOpen;nav.appendChild(zb)}
     CATS.forEach(function(c){
       var n=items.filter(function(i){return i.cat===c.id}).length;
       var b=el('button','',c.short);b.type='button';b.appendChild(el('span','',String(n)));
@@ -788,6 +841,11 @@
   /* ---------- strumenti: anno, backup, galleria, suggerimenti ---------- */
   var TL=null;
   function toolsClose(){if(TL)TL.hidden=true}
+  function spaziOpen(){
+    function go(){window.Spazi.open({SB:SB,UID:UID,items:function(){return items}})}
+    if(window.Spazi)return go();
+    var sc=document.createElement('script');sc.src='spazi.js';sc.onload=go;sc.onerror=function(){sc.remove();alert('Non riesco a caricare gli Spazi: controlla la connessione.')};document.body.appendChild(sc);
+  }
   function toolsOpen(){
     if(PUB)return;
     if(!TL){
@@ -818,6 +876,7 @@
     var sI=sec('Importa da Goodreads o MyAnimeList','Carica l\u2019esportazione CSV di Goodreads o il file XML di MyAnimeList (manga). Aggiunge solo i titoli nuovi.');
     var fm=el('input');fm.type='file';fm.accept='.csv,.xml,text/csv,text/xml';fm.hidden=true;fm.onchange=function(){if(fm.files[0])importMulti(fm.files[0],il);fm.value=''};
     sI.appendChild(fm);sI.appendChild(btn('Scegli il file',function(){fm.click()}));var il=el('div','sub');sI.appendChild(il);
+    var sAc=sec('Account e inviti');secAccount(sAc);
     // backup
     var sB=sec('Backup','Scarica tutta la collezione in un file, oppure ripristina da un file. Il ripristino aggiunge solo ci\u00f2 che manca.');
     sB.appendChild(btn('Scarica backup',backupDown));
@@ -984,6 +1043,34 @@
     var day=new Date().toISOString().slice(0,10),last='';try{last=localStorage.getItem('nov_t')||''}catch(e){}
     if(last===day||PUB)return;try{localStorage.setItem('nov_t',day)}catch(e){}
     novitaScan().then(function(o){if(o.length&&$('note').hidden)showNote('Novit\u00e0: '+o[0].t+' \u2014 '+o[0].s+(o.length>1?' (e altre '+(o.length-1)+', vedi Strumenti)':''))}).catch(function(){});
+  }
+  async function secAccount(sec){
+    var box=el('div','tsug');sec.appendChild(box);
+    var r=await SB.rpc('is_owner').catch(function(){return {error:1}});
+    if(r.error){box.appendChild(el('div','sub','Non disponibile ora.'));return}
+    if(r.data===true){
+      box.appendChild(el('div','sub','Chi si iscrive ha bisogno di un codice. Ogni codice vale per una persona e scade dopo 30 giorni.'));
+      var mk=el('button','pill p','Crea codice invito');mk.type='button';box.appendChild(mk);
+      var list=el('div','tsug');box.appendChild(list);
+      var draw=async function(){
+        var q=await SB.from('invites').select('code,expires_at,used_at').order('created_at',{ascending:false}).limit(20);list.textContent='';
+        ((q&&q.data)||[]).forEach(function(v){
+          var row=el('div','tsi'),tx=el('div'),dead=!v.used_at&&new Date(v.expires_at)<new Date();tx.appendChild(el('b','',v.code));tx.appendChild(el('span','',v.used_at?'usato':dead?'scaduto':'da usare'));row.appendChild(tx);
+          if(!v.used_at&&!dead){var cp=el('button','pill','Copia link');cp.type='button';cp.onclick=async function(){var u=location.origin+location.pathname+'?invite='+v.code;try{await navigator.clipboard.writeText(u);cp.textContent='Copiato'}catch(e){tx.lastChild.textContent=u}};row.appendChild(cp);
+            var rm=el('button','pill','Annulla');rm.type='button';rm.onclick=async function(){await SB.from('invites').delete().eq('code',v.code);draw()};row.appendChild(rm)}
+          list.appendChild(row);
+        });
+      };
+      mk.onclick=async function(){mk.disabled=true;var q=await SB.from('invites').insert({}).select('code');mk.disabled=false;if(q.error)mk.textContent='Non riuscito, riprova';else{mk.textContent='Crea codice invito';draw()}};
+      draw();
+    }else{
+      box.appendChild(el('div','sub','Eliminando l\u2019account cancelli per sempre collezione, copertine caricate e chiavi salvate. Se vuoi, scarica prima un backup. Per confermare scrivi ELIMINA.'));
+      var inp=el('input');inp.type='text';inp.setAttribute('aria-label','Scrivi ELIMINA per confermare');inp.placeholder='ELIMINA';inp.autocomplete='off';box.appendChild(inp);
+      var go=el('button','pill danger','Elimina il mio account');go.type='button';go.disabled=true;box.appendChild(go);
+      var log=el('div','sub');box.appendChild(log);
+      inp.oninput=function(){go.disabled=inp.value.trim().toUpperCase()!=='ELIMINA'};
+      go.onclick=function(){go.disabled=true;deleteAccount(log)};
+    }
   }
   function secNumbers(sec){
     var L=[],eur=function(n){return Number(n).toLocaleString('it-IT',{style:'currency',currency:'EUR'})};
@@ -2573,7 +2660,7 @@
     }catch(e){db=null}
     await SPREADY;$('look').hidden=false;
     if(localStorage.getItem('sp_new')){localStorage.removeItem('sp_new');showNote('Spotify collegato. Apri un disco e tocca Riproduci su Spotify.')}
-    var xb=el('button','pill ic');xb.type='button';xb.setAttribute('aria-label','Esci');xb.innerHTML=IC_EXIT;xb.onclick=async function(){await SB.auth.signOut();localStorage.removeItem('sp_tok');location.reload()};var vb=el('button','pill ic');vb.id='vistaBtn';vb.type='button';vb.onclick=function(){setVista(is2d()?'3d':'2d')};vb.textContent=is2d()?'3D':'2D';vb.title=is2d()?'Passa agli scaffali 3D':'Passa alla griglia 2D leggera';vb.setAttribute('aria-label',vb.title);$('addBtn').parentNode.appendChild(vb);var syb=el('button','pill ic');syb.type='button';syb.id='syBtn';syb.setAttribute('aria-label','Sincronizza con Discogs e TMDB');syb.innerHTML=IC_SYNC;syb.onclick=syOpen;$('addBtn').parentNode.appendChild(syb);$('addBtn').parentNode.appendChild(xb);
+    var xb=el('button','pill ic');xb.type='button';xb.setAttribute('aria-label','Esci');xb.innerHTML=IC_EXIT;xb.onclick=async function(){await SB.auth.signOut();localStorage.removeItem('sp_tok');location.reload()};var vb=el('button','pill ic');vb.id='vistaBtn';vb.type='button';vb.onclick=function(){setVista(is2d()?'3d':'2d')};vb.textContent=is2d()?'3D':'2D';vb.title=is2d()?'Passa agli scaffali 3D':'Passa alla griglia 2D leggera';vb.setAttribute('aria-label',vb.title);$('addBtn').parentNode.appendChild(vb);var tlbH=el('button','pill ic');tlbH.type='button';tlbH.id='toolsBtn';tlbH.title='Strumenti e account';tlbH.setAttribute('aria-label',tlbH.title);tlbH.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg>';tlbH.onclick=toolsOpen;$('addBtn').parentNode.appendChild(tlbH);var syb=el('button','pill ic');syb.type='button';syb.id='syBtn';syb.setAttribute('aria-label','Sincronizza con Discogs e TMDB');syb.innerHTML=IC_SYNC;syb.onclick=syOpen;$('addBtn').parentNode.appendChild(syb);$('addBtn').parentNode.appendChild(xb);
     if(!assets)$('coverBox').hidden=true;
     if(!db){clearTimeout(timer);ready=true;showNote('Non riesco a collegarmi al database. Ricarica la pagina.');render();return}
     var first=true,rdT=0;

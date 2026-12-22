@@ -275,12 +275,32 @@ a.pill{display:inline-flex;align-items:center;text-decoration:none;color:var(--i
   <form class="card" id="aform">
     <h3>Scaffale</h3>
     <div style="color:var(--mute);font-size:14px">La tua collezione, su ogni dispositivo. Accedi o crea il tuo account.</div>
-    <label class="f">Email<input id="aem" type="email" autocomplete="email" required></label>
+    <label class="f">Email o nickname<input id="aem" type="text" autocomplete="username" autocapitalize="none" required></label>
     <label class="f">Password<input id="apw" type="password" autocomplete="current-password" minlength="6" required></label>
     <div class="err" id="aerr" role="status"></div>
     <div class="acts"><button type="button" class="btn" id="asu">Crea account</button><button class="btn p" id="asi">Accedi</button></div>
     <div style="text-align:center;color:var(--mute);font-size:13px">oppure</div>
     <button type="button" class="btn" id="agg" style="width:100%">Continua con Google</button>
+    <button type="button" class="btn" id="ank" style="width:100%">Ho un invito: entra senza email</button>
+  </form>
+  <form class="card" id="nform" hidden>
+    <h3>Entra senza email</h3>
+    <div style="color:var(--mute);font-size:14px">Scegli nickname e password. Se dimentichi la password non si può recuperare.</div>
+    <label class="f">Codice invito<input id="ncode" type="text" autocomplete="off" autocapitalize="characters" maxlength="16" required></label>
+    <label class="f">Nickname<input id="nnick" type="text" autocomplete="username" autocapitalize="none" minlength="3" maxlength="20" required></label>
+    <label class="f">Password (almeno 8 caratteri)<input id="npw" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+    <div class="err" id="nerr" role="status"></div>
+    <div class="acts"><button type="button" class="btn" id="nback">Indietro</button><button class="btn p" id="nok">Crea account</button></div>
+  </form>
+</div>
+<div class="ov" id="gate" hidden style="z-index:101;background:#16130f">
+  <form class="card" id="gform">
+    <h3>Serve un invito</h3>
+    <div style="color:var(--mute);font-size:14px">Scaffale è riservato. Inserisci il codice che ti ha dato chi lo gestisce.</div>
+    <label class="f">Codice invito<input id="gcode" type="text" autocomplete="off" autocapitalize="characters" maxlength="16" required></label>
+    <div class="err" id="gerr" role="status"></div>
+    <div class="acts"><button type="button" class="btn" id="gout">Esci</button><button class="btn p" id="gok">Entra</button></div>
+    <button type="button" class="btn" id="gdel" style="width:100%">Elimina il mio account</button>
   </form>
 </div>
 <div class="spm" id="spm" hidden aria-label="Spotify">
@@ -903,6 +923,9 @@ html[data-theme=light] .xr{color:#F2E8D5}
 .tres{width:100%}.tpick{display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding:12px 14px;border:1.5px solid var(--line);border-radius:14px}
 .tpick b{font-family:'Instrument Serif',Georgia,serif;font-size:24px;font-weight:400}.tpick span{color:var(--mute);font-size:13px}
 .tcard .lrow2{flex-wrap:wrap;width:100%}.tcard .lrow2 input[type=number]{flex:1 1 140px}.lrow2 select,.tact select{min-height:44px;border:1.5px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);padding:0 12px;font:inherit}
+.pill.danger{border-color:#c8302b;color:#ff8a80}.pill:disabled{opacity:.45}.tsug input[type=text]{width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 12px;min-height:44px;font:inherit}
+@media (max-width:440px){.top .tr{gap:2px}.top .pill.ic,#vistaBtn{width:31px;min-width:31px}#addBtn{width:33px}.top .brand{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}}
+#aform[hidden],#nform[hidden]{display:none}
 .htags{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;flex-basis:100%}
 .tg{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--mute)}
 .tg.loan{border-color:#F2C46D;color:#F2C46D}
