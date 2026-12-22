@@ -549,7 +549,7 @@
   function renderChrome(){
     var nav=$('nav');nav.textContent='';
     if(!PUB){appNav(nav);return}
-    if(!PUB){var zb=el('button','','Spazi');zb.type='button';zb.onclick=spaziOpen;nav.appendChild(zb)}
+    if(!PUB){var zb=el('button','','Insieme');zb.type='button';zb.onclick=spaziOpen;nav.appendChild(zb)}
     CATS.forEach(function(c){
       var n=items.filter(function(i){return i.cat===c.id}).length;
       var b=el('button','',c.short);b.type='button';b.appendChild(el('span','',String(n)));
@@ -642,7 +642,7 @@
   var AV={view:'home',tab:0,page:0,box:null};
   if(!PUB)document.documentElement.classList.add('a1');
   function appNav(nav){
-    [['home','Home'],['spazi','Spazi'],['mensola','Mensola'],['anno','Anno']].forEach(function(v){
+    [['home','Home'],['spazi','Insieme'],['mensola','Mensola'],['anno','Anno']].forEach(function(v){
       var b=el('button','',v[1]);b.type='button';b.dataset.t=v[0];
       b.setAttribute('aria-current',String(AV.view===v[0]||(v[0]==='home'&&!!cat0(AV.view))));
       b.onclick=v[0]==='spazi'?spaziOpen:function(){appGo(v[0])};nav.appendChild(b);
@@ -2013,7 +2013,7 @@
   function spaziOpen(){
     function go(){window.Spazi.open({SB:SB,UID:UID,items:function(){return items}})}
     if(window.Spazi)return go();
-    var sc=document.createElement('script');sc.src='spazi.js';sc.onload=go;sc.onerror=function(){sc.remove();alert('Non riesco a caricare gli Spazi: controlla la connessione.')};document.body.appendChild(sc);
+    var sc=document.createElement('script');sc.src='spazi.js';sc.onload=go;sc.onerror=function(){sc.remove();alert('Non riesco a caricare Insieme: controlla la connessione.')};document.body.appendChild(sc);
   }
   function setLite(on){document.documentElement.classList.toggle('lite',on);try{localStorage.setItem('lite',on?'1':'0')}catch(e){}}
   try{var __l=localStorage.getItem('lite');if(__l==='1'||(__l===null&&(navigator.deviceMemory||8)<=4))document.documentElement.classList.add('lite')}catch(e){}
@@ -3575,7 +3575,7 @@
     searchOnline(c,t,a,y,src).then(function(list){
       if(key!==lKey)return;
       lAuto=true;
-      var box=$('sugg');box.textContent='';
+      var box=$('sugg');box.textContent='';box.scrollTop=0;
       if(!list.length){lstat('Non ho trovato corrispondenze. Puoi compilare a mano o cercare qui sotto.');googleRow(box,c,t,a,y);return}
       lstat('Tocca quello giusto per compilare gli altri campi.');
       if(!coverId||coverAuto){

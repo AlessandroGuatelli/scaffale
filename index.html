@@ -745,7 +745,8 @@ button,.pill,.it,.stat,a{touch-action:manipulation}
 #form .st2:empty{display:none}
 #form .acts{margin-top:2px}
 #form .lkrow .btn{min-height:38px;padding:0 14px;font-size:13px}
-#form .sugg{max-height:none;overflow:visible}
+#form .sugg{max-height:min(300px,40vh);max-height:min(300px,40dvh);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-right:4px;border-bottom:1px solid var(--soft)}
+#form .sugg>*{flex:none}
 #form .sg{flex:none;padding-bottom:10px}
 @media (min-width:640px){.card#form{max-width:760px}#form .hw{grid-column:auto}}
 @media (max-height:760px){#form #covSt{display:none}#form #impLink{display:none}}
