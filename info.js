@@ -70,7 +70,7 @@
   }
   function close(){tok++;box.hidden=true;if(last&&last.focus)last.focus()}
   var styled=false;
-  window.Info={open:function(it,ctx,host){
+  window.Info={translate:translate,open:function(it,ctx,host){
     if(!styled){styled=true;var st=el('style');st.textContent=CSS+CSS.replace(/#info\{[^}]*\}|#info\[hidden\]\{[^}]*\}/g,'').replace(/#info /g,'.ifw ');document.head.appendChild(st)}
     if(!host&&!box){
       box=el('div');box.id='info';box.hidden=true;document.body.appendChild(box);
