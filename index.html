@@ -1,6 +1,6 @@
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Scaffale</title>
 <meta name="theme-color" content="#16130f">
 <meta name="description" content="La mia collezione di libri, manga, film, serie TV, CD e vinili">
@@ -25,6 +25,14 @@ button{cursor:pointer}
 :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 @keyframes fade{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+label.f[hidden]{display:none!important}
+/* tastiera del telefono */
+html.kb .ov,html.kb #info,html.kb #spazi{bottom:var(--kb)}
+html.kb .ov>.card{max-height:calc(100vh - var(--kb))!important;overflow-y:auto}
+html.kb .nav,html.kb .spm{display:none}
+@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea,select{font-size:16px!important}}
+.card>.cx{position:sticky;top:0;z-index:6;align-self:flex-end;justify-self:end;grid-column:1/-1;flex:none;width:44px;height:44px;margin:0 -6px -52px 0;border-radius:50%;border:1.5px solid var(--line);background:var(--card);color:inherit;font-size:18px;cursor:pointer}
+#iform h3,#form h3{padding-right:52px}
 </style>
 </head>
 <body>
@@ -129,7 +137,7 @@ h1{position:relative;margin:18px 0 0;font-family:'Instrument Serif',Georgia,seri
 .htxt{margin-top:calc(env(safe-area-inset-top) + 20px);text-align:center;padding:0 76px;min-height:70px}
 .htxt b{display:block;font-family:'Instrument Serif',Georgia,serif;font-size:clamp(22px,3.6vw,34px);letter-spacing:-.02em;line-height:1.1;overflow-wrap:anywhere}
 .htxt span{color:var(--mute);font-size:15px}
-.scene{flex:1;width:100%;perspective:1100px;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab;position:relative;overflow:hidden}
+.scene{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;flex:1;width:100%;perspective:1100px;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab;position:relative;overflow:hidden}
 .scene:active{cursor:grabbing}
 .sc{position:relative;width:0;height:0;transform-style:preserve-3d}
 .obj{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d}
