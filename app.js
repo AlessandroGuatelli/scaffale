@@ -231,9 +231,26 @@
     var s=[it.credit,it.year].filter(Boolean).join(' · ');if(s)t.appendChild(el('span','ms',s));
     b.appendChild(t);b.onclick=function(){openHold(it)};return b;
   }
+  function homeRow(box,title,list){
+    if(!list.length)return;
+    box.appendChild(el('h4','hrh',title));
+    var r=el('div','hrow');box.appendChild(r);
+    list.forEach(function(it){
+      var b=el('button','hri');b.type='button';b.setAttribute('aria-label',it.title+(it.credit?', '+it.credit:''));
+      var cv=coverNode(it);cv.style.aspectRatio=cat(it.cat).ratio;b.appendChild(cv);
+      var im=cv.querySelector('img');if(im)im.loading='lazy';
+      b.appendChild(el('span','hrt',it.title));
+      b.onclick=function(){activeId[it.cat]=it.id;openHold(it,cv)};
+      r.appendChild(b);
+    });
+  }
   function renderDaily(){
     var box=$('daily');box.textContent='';
-    var pool=items.filter(function(i){return (i.status||'own')==='own'});if(!pool.length)pool=items.slice();
+    $('hero').classList.toggle('full',!!items.length);
+    var own=items.filter(function(i){return (i.status||'own')==='own'});
+    homeRow(box,'Adesso',items.filter(function(i){return i.prog&&i.prog!=='todo'&&i.prog!=='done'}).slice(0,12));
+    homeRow(box,'Aggiunti di recente',items.filter(function(i){return i.createdAt}).sort(function(a,b){return b.createdAt-a.createdAt}).slice(0,12));
+    var pool=own.length?own:items.slice();
     if(!pool.length)return;
     pool.sort(function(a,b){return a.id<b.id?-1:1});
     var d=new Date(),key=d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate();
@@ -615,6 +632,82 @@
     document.addEventListener('touchcancel',function(){end(false)});
   })();
 
+  /* ---------- barra in alto: il resto va in un menu ---------- */
+  function topMenu(){
+    var tr=$('addBtn').parentNode;if($('menuBtn'))return;
+    var mb=el('button','pill ic','\u22ef');mb.type='button';mb.id='menuBtn';mb.setAttribute('aria-label','Altro');mb.setAttribute('aria-expanded','false');
+    var mn=el('div','tmenu');mn.hidden=true;
+    function show(v){mn.hidden=!v;mb.setAttribute('aria-expanded',String(v))}
+    function tidy(){[].slice.call(tr.children).forEach(function(b){
+      if(b.tagName!=='BUTTON'||b.id==='sBtn'||b.id==='addBtn'||b===mb)return;
+      if(!b.getAttribute('aria-label'))b.setAttribute('aria-label',b.title||b.textContent);mn.appendChild(b)})}
+    tr.appendChild(mb);tr.appendChild(mn);tidy();new MutationObserver(tidy).observe(tr,{childList:true});
+    mb.onclick=function(){show(mn.hidden)};
+    mn.addEventListener('click',function(){show(false)});
+    document.addEventListener('click',function(e){if(!mn.hidden&&e.target!==mb&&!mn.contains(e.target))show(false)});
+    document.addEventListener('keydown',function(e){if(e.key==='Escape')show(false)});
+  }
+
+  /* ---------- tutte le copertine ---------- */
+  var CJ={run:false,stop:false,done:0,total:0,miss:[],msg:'',box:null};
+  function saveCover(id,url){
+    var cur=items.filter(function(x){return x.id===id})[0];if(!cur||!db)return Promise.reject(new Error('manca'));
+    var d=dataOf(cur);d.coverId=url;return db.doc('pieces/'+id).set(d);
+  }
+  async function coversRun(){
+    if(CJ.run||!db)return;CJ.run=true;CJ.stop=false;CJ.miss=[];CJ.done=0;
+    var list=items.slice(),found=0,failed=0;CJ.total=list.length;
+    for(var k=0;k<list.length&&!CJ.stop;k++){
+      var it=list[k],has=!!it.coverId;CJ.msg='Controllo '+(k+1)+' di '+list.length+': '+it.title;coversPaint();
+      /* le copertine prese da internet possono smettere di funzionare */
+      if(has&&/^https?:/.test(it.coverId))has=await loadsOk(it.coverId,8000);
+      if(!has){
+        var u=await autoCover(it),cur=items.filter(function(x){return x.id===it.id})[0];
+        if(u&&cur&&cur.coverId===it.coverId){try{await saveCover(it.id,u);found++}catch(e){failed++;CJ.miss.push(it.id)}}
+        else if(!u)CJ.miss.push(it.id);
+        await new Promise(function(r){setTimeout(r,900)});
+      }
+      CJ.done=k+1;coversPaint();
+    }
+    CJ.run=false;
+    CJ.msg=(CJ.stop?'Interrotto a '+CJ.done+' di '+CJ.total+'. ':'Finito. ')+'Copertine aggiunte: '+found+'. Da caricare a mano: '+CJ.miss.length+'.'+(failed?' Non salvate: '+failed+'.':'');
+    coversPaint();
+  }
+  function coverFile(file,id,cell){
+    var u=URL.createObjectURL(file),im=new Image();cell.textContent='Carico\u2026';
+    function no(){URL.revokeObjectURL(u);cell.textContent='Non riuscito. ';cell.appendChild(coverPick(id,cell))}
+    im.onerror=no;
+    im.onload=function(){
+      var k=Math.min(1,700/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+      c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
+      c.toBlob(function(b){if(!b)return no();assets.upload(b).then(function(r){return saveCover(id,r.id)}).then(function(){
+        CJ.miss=CJ.miss.filter(function(x){return x!==id});cell.textContent='\u2713 Caricata'},no)},'image/jpeg',.85);
+    };im.src=u;
+  }
+  function coverPick(id,cell){
+    var l=el('label','pill cvup','Carica'),f=el('input');f.type='file';f.accept='image/*';f.hidden=true;
+    f.onchange=function(){if(f.files[0])coverFile(f.files[0],id,cell)};l.appendChild(f);return l;
+  }
+  function coversPaint(){
+    var b=CJ.box;if(!b||!b.isConnected)return;
+    b.msg.textContent=CJ.msg;b.go.textContent=CJ.run?'Ferma':'Cerca tutte le copertine';
+    var sig=CJ.miss.join();if(sig===b.sig)return;b.sig=sig;b.tab.textContent='';
+    if(!CJ.miss.length)return;
+    var t=el('table','cvt'),h=el('tr');['Titolo','Scaffale','Copertina'].forEach(function(x){h.appendChild(el('th','',x))});t.appendChild(h);
+    CJ.miss.forEach(function(id){
+      var it=items.filter(function(x){return x.id===id})[0];if(!it)return;
+      var tr=el('tr');tr.appendChild(el('td','',it.title+(it.credit?' \u00b7 '+it.credit:'')));tr.appendChild(el('td','',cat(it.cat).name));
+      var c=el('td');if(assets)c.appendChild(coverPick(id,c));else c.textContent='Non disponibile';tr.appendChild(c);t.appendChild(tr);
+    });
+    b.tab.appendChild(t);
+  }
+  function secCovers(sec){
+    var box=el('div','tsug');sec.appendChild(box);
+    var go=el('button','pill');go.type='button';go.onclick=function(){if(CJ.run){CJ.stop=true;CJ.msg='Mi fermo\u2026';coversPaint()}else coversRun()};
+    box.appendChild(go);box.go=go;go.textContent=CJ.run?'Ferma':'Cerca tutte le copertine';box.msg=el('div','sub');box.msg.setAttribute('role','status');box.appendChild(box.msg);box.tab=el('div');box.appendChild(box.tab);box.sig='';
+    CJ.box=box;requestAnimationFrame(coversPaint);
+  }
+
   /* ---------- oggetto in mano (3D) ---------- */
   var H={rx:-8,ry:-26,vx:0,vy:0,flip:0,ft:0,drag:false,touched:false,lx:0,ly:0,raf:0,out:false,s:1,t0:0,tx:0,ty:0,tiltOn:false,pg:0,ryT:null,leaves:[],W:0};
   function F(w,h,tf,bg,flt){var f=el('div','face');f.style.width=w+'px';f.style.height=h+'px';f.style.marginLeft=(-w/2)+'px';f.style.marginTop=(-h/2)+'px';f.style.transform=tf;if(bg)f.style.background=bg;if(flt)f.style.filter=flt;return f}
@@ -947,6 +1040,7 @@
     var sI=sec('Importa da Goodreads o MyAnimeList','Carica l\u2019esportazione CSV di Goodreads o il file XML di MyAnimeList (manga). Aggiunge solo i titoli nuovi.');
     var fm=el('input');fm.type='file';fm.accept='.csv,.xml,text/csv,text/xml';fm.hidden=true;fm.onchange=function(){if(fm.files[0])importMulti(fm.files[0],il);fm.value=''};
     sI.appendChild(fm);sI.appendChild(btn('Scegli il file',function(){fm.click()}));var il=el('div','sub');sI.appendChild(il);
+    var sCv=sec('Copertine','Cerco quelle che mancano e ti elenco quelle che non trovo. Tieni l\u2019app aperta finch\u00e9 non finisco.');secCovers(sCv);
     var sAc=sec('Account e inviti');secAccount(sAc);
     // backup
     var sB=sec('Backup','Scarica tutta la collezione in un file, oppure ripristina da un file. Il ripristino aggiunge solo ci\u00f2 che manca.');
@@ -2765,7 +2859,7 @@
     }catch(e){db=null}
     await SPREADY;$('look').hidden=false;
     if(localStorage.getItem('sp_new')){localStorage.removeItem('sp_new');showNote('Spotify collegato. Apri un disco e tocca Riproduci su Spotify.')}
-    var xb=el('button','pill ic');xb.type='button';xb.setAttribute('aria-label','Esci');xb.innerHTML=IC_EXIT;xb.onclick=async function(){await SB.auth.signOut();localStorage.removeItem('sp_tok');location.reload()};var vb=el('button','pill ic');vb.id='vistaBtn';vb.type='button';vb.onclick=function(){setVista(is2d()?'3d':'2d')};vb.textContent=is2d()?'3D':'2D';vb.title=is2d()?'Passa agli scaffali 3D':'Passa alla griglia 2D leggera';vb.setAttribute('aria-label',vb.title);$('addBtn').parentNode.appendChild(vb);var tlbH=el('button','pill ic');tlbH.type='button';tlbH.id='toolsBtn';tlbH.title='Strumenti e account';tlbH.setAttribute('aria-label',tlbH.title);tlbH.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg>';tlbH.onclick=function(){toolsOpen();var h=[].filter.call(document.querySelectorAll('#tools h4'),function(x){return x.textContent==='Account e inviti'})[0];if(h)setTimeout(function(){h.scrollIntoView({block:'start'})},60)};$('addBtn').parentNode.appendChild(tlbH);var syb=el('button','pill ic');syb.type='button';syb.id='syBtn';syb.setAttribute('aria-label','Sincronizza con Discogs e TMDB');syb.innerHTML=IC_SYNC;syb.onclick=syOpen;$('addBtn').parentNode.appendChild(syb);$('addBtn').parentNode.appendChild(xb);
+    var xb=el('button','pill ic');xb.type='button';xb.setAttribute('aria-label','Esci');xb.innerHTML=IC_EXIT;xb.onclick=async function(){await SB.auth.signOut();localStorage.removeItem('sp_tok');location.reload()};var vb=el('button','pill ic');vb.id='vistaBtn';vb.type='button';vb.onclick=function(){setVista(is2d()?'3d':'2d')};vb.textContent=is2d()?'3D':'2D';vb.title=is2d()?'Passa agli scaffali 3D':'Passa alla griglia 2D leggera';vb.setAttribute('aria-label',vb.title);$('addBtn').parentNode.appendChild(vb);var tlbH=el('button','pill ic');tlbH.type='button';tlbH.id='toolsBtn';tlbH.title='Strumenti e account';tlbH.setAttribute('aria-label',tlbH.title);tlbH.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg>';tlbH.onclick=function(){toolsOpen();var h=[].filter.call(document.querySelectorAll('#tools h4'),function(x){return x.textContent==='Account e inviti'})[0];if(h)setTimeout(function(){h.scrollIntoView({block:'start'})},60)};$('addBtn').parentNode.appendChild(tlbH);var syb=el('button','pill ic');syb.type='button';syb.id='syBtn';syb.setAttribute('aria-label','Sincronizza con Discogs e TMDB');syb.innerHTML=IC_SYNC;syb.onclick=syOpen;$('addBtn').parentNode.appendChild(syb);$('addBtn').parentNode.appendChild(xb);topMenu();
     if(!assets)$('coverBox').hidden=true;
     if(!db){clearTimeout(timer);ready=true;showNote('Non riesco a collegarmi al database. Ricarica la pagina.');render();return}
     var first=true,rdT=0,lastSig='';
