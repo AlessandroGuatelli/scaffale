@@ -563,7 +563,12 @@
       box.appendChild(b);
     });
   }
-  function render(){items=items.filter(function(i){return CATS.some(function(c){return c.id===i.cat})});refreshTags();renderChrome();renderDaily();buildStages();buildWall();watchScenes();introMaybe()}
+  function render(){items=items.filter(function(i){return CATS.some(function(c){return c.id===i.cat})});
+    /* ridisegnare senza spostare chi sta scorrendo */
+    var y=window.scrollY,bd=document.body;bd.style.minHeight=bd.scrollHeight+'px';
+    refreshTags();renderChrome();renderDaily();buildStages();buildWall();watchScenes();
+    if(y>0&&Math.abs(window.scrollY-y)>1)window.scrollTo({top:y,behavior:'instant'});
+    requestAnimationFrame(function(){bd.style.minHeight=''});introMaybe()}
 
   /* ---------- tastiera: il campo che scrivi resta visibile ---------- */
   (function(){
@@ -2763,11 +2768,12 @@
     var xb=el('button','pill ic');xb.type='button';xb.setAttribute('aria-label','Esci');xb.innerHTML=IC_EXIT;xb.onclick=async function(){await SB.auth.signOut();localStorage.removeItem('sp_tok');location.reload()};var vb=el('button','pill ic');vb.id='vistaBtn';vb.type='button';vb.onclick=function(){setVista(is2d()?'3d':'2d')};vb.textContent=is2d()?'3D':'2D';vb.title=is2d()?'Passa agli scaffali 3D':'Passa alla griglia 2D leggera';vb.setAttribute('aria-label',vb.title);$('addBtn').parentNode.appendChild(vb);var tlbH=el('button','pill ic');tlbH.type='button';tlbH.id='toolsBtn';tlbH.title='Strumenti e account';tlbH.setAttribute('aria-label',tlbH.title);tlbH.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg>';tlbH.onclick=function(){toolsOpen();var h=[].filter.call(document.querySelectorAll('#tools h4'),function(x){return x.textContent==='Account e inviti'})[0];if(h)setTimeout(function(){h.scrollIntoView({block:'start'})},60)};$('addBtn').parentNode.appendChild(tlbH);var syb=el('button','pill ic');syb.type='button';syb.id='syBtn';syb.setAttribute('aria-label','Sincronizza con Discogs e TMDB');syb.innerHTML=IC_SYNC;syb.onclick=syOpen;$('addBtn').parentNode.appendChild(syb);$('addBtn').parentNode.appendChild(xb);
     if(!assets)$('coverBox').hidden=true;
     if(!db){clearTimeout(timer);ready=true;showNote('Non riesco a collegarmi al database. Ricarica la pagina.');render();return}
-    var first=true,rdT=0;
+    var first=true,rdT=0,lastSig='';
     db.collection('pieces').onSnapshot(function(snap){
       clearTimeout(timer);ready=true;if(OFFLINE)showNote('Sei offline: puoi consultare la collezione, ma non modificarla.');
       items=snap.docs.map(function(d){return Object.assign({id:d.id},d.data())});
-      if(first){enter=true;first=false;render();if(PUB){var pi=new URLSearchParams(location.search).get('i'),pit=pi&&items.filter(function(x){return x.id===pi})[0];if(pit)setTimeout(function(){openHold(pit)},900)}}else{clearTimeout(rdT);rdT=setTimeout(render,items.length>150?700:120)}
+      var sig=JSON.stringify(items),same=sig===lastSig;lastSig=sig;
+      if(first){enter=true;first=false;render();if(PUB){var pi=new URLSearchParams(location.search).get('i'),pit=pi&&items.filter(function(x){return x.id===pi})[0];if(pit)setTimeout(function(){openHold(pit)},900)}}else if(!same){clearTimeout(rdT);rdT=setTimeout(render,items.length>150?700:120)}
       if(!sweepOnce){sweepOnce=true;setTimeout(sweepCovers,2500);setTimeout(loanReminder,3500);getKey('goals').then(function(v){if(v){try{localStorage.setItem('goals',v)}catch(e){}}}).catch(function(){});setTimeout(novitaAuto,7000)}
     },function(){clearTimeout(timer);ready=true;showNote('Non riesco a leggere la collezione salvata. Riprova più tardi.');render()});
   })();
