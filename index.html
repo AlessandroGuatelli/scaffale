@@ -43,9 +43,29 @@ label.f[hidden]{display:none!important}
 .hri:hover .cv{transform:translateY(-4px)}
 .hrt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:6px;font-size:12px;line-height:1.25;color:var(--mute)}
 #daily .mini{margin-top:20px}
-.cvt{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
-.cvt th,.cvt td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--soft);overflow-wrap:anywhere;vertical-align:middle}
+.card#form #coverBox{grid-column:1/-1}
+.covpage{position:fixed;inset:0;z-index:40;background:var(--bg);overflow-y:auto;overscroll-behavior:contain;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 40px)}
+.covpage[hidden]{display:none}
+html.cov-on{overflow:hidden}
+html.kb .covpage{bottom:var(--kb)}
+.cvbox{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.cvhd{display:flex;align-items:center;gap:12px}
+.cvhd h3{margin:0;font-family:'Instrument Serif',Georgia,serif;font-size:30px}
+.cvbox p{margin:0}
+.cvb{display:flex;flex-wrap:wrap;gap:8px}
+.cvf[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.cvr{padding:14px 0;border-top:1px solid var(--soft)}
+.cvh{display:flex;gap:12px;align-items:center;margin-bottom:10px;overflow-wrap:anywhere}
+.cvh>div:last-child{min-width:0}
+.cvt{width:56px;flex:none}
+.cvt .cv{width:56px}
+.cvt .ci{display:none}
+.cvw{display:flex;flex-direction:column;gap:8px}
 .cvup{display:inline-flex;align-items:center;cursor:pointer;margin:0}
+.cvl{width:100%;min-width:0;box-sizing:border-box;min-height:44px;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:transparent;color:inherit;font:inherit}
+.cvp{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.cvp:empty{display:none}
+.cvp img{max-width:min(200px,60vw);max-height:280px;border-radius:8px;border:1.5px solid var(--soft)}
 /* tastiera del telefono */
 html.kb .ov,html.kb #info,html.kb #spazi{bottom:var(--kb)}
 html.kb .ov>.card{max-height:calc(100vh - var(--kb))!important;overflow-y:auto}

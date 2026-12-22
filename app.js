@@ -648,8 +648,8 @@
     document.addEventListener('keydown',function(e){if(e.key==='Escape')show(false)});
   }
 
-  /* ---------- tutte le copertine ---------- */
-  var CJ={run:false,stop:false,done:0,total:0,miss:[],msg:'',box:null};
+  /* ---------- copertine: ricerca, link, foto ---------- */
+  var CJ={run:false,stop:false,done:0,total:0,miss:[],msg:'',page:null,all:false,shown:30};
   function saveCover(id,url){
     var cur=items.filter(function(x){return x.id===id})[0];if(!cur||!db)return Promise.reject(new Error('manca'));
     var d=dataOf(cur);d.coverId=url;return db.doc('pieces/'+id).set(d);
@@ -667,45 +667,134 @@
         else if(!u)CJ.miss.push(it.id);
         await new Promise(function(r){setTimeout(r,900)});
       }
-      CJ.done=k+1;coversPaint();
+      CJ.done=k+1;
     }
     CJ.run=false;
-    CJ.msg=(CJ.stop?'Interrotto a '+CJ.done+' di '+CJ.total+'. ':'Finito. ')+'Copertine aggiunte: '+found+'. Da caricare a mano: '+CJ.miss.length+'.'+(failed?' Non salvate: '+failed+'.':'');
-    coversPaint();
+    CJ.msg=(CJ.stop?'Interrotto a '+CJ.done+' di '+CJ.total+'. ':'Finito. ')+'Copertine aggiunte: '+found+'. Ancora senza: '+CJ.miss.length+'.'+(failed?' Non salvate: '+failed+'.':'');
+    coversPaint();coversList();
   }
-  function coverFile(file,id,cell){
-    var u=URL.createObjectURL(file),im=new Image();cell.textContent='Carico\u2026';
-    function no(){URL.revokeObjectURL(u);cell.textContent='Non riuscito. ';cell.appendChild(coverPick(id,cell))}
-    im.onerror=no;
-    im.onload=function(){
-      var k=Math.min(1,700/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
-      c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
-      c.toBlob(function(b){if(!b)return no();assets.upload(b).then(function(r){return saveCover(id,r.id)}).then(function(){
-        CJ.miss=CJ.miss.filter(function(x){return x!==id});cell.textContent='\u2713 Caricata'},no)},'image/jpeg',.85);
-    };im.src=u;
+  function shrink(blob){
+    return new Promise(function(res,rej){
+      var u=URL.createObjectURL(blob),im=new Image();
+      im.onerror=function(){URL.revokeObjectURL(u);rej(new Error('immagine'))};
+      im.onload=function(){
+        var k=Math.min(1,700/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+        c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
+        c.toBlob(function(b){b?res(b):rej(new Error('immagine'))},'image/jpeg',.85);
+      };im.src=u;
+    });
   }
-  function coverPick(id,cell){
-    var l=el('label','pill cvup','Carica'),f=el('input');f.type='file';f.accept='image/*';f.hidden=true;
-    f.onchange=function(){if(f.files[0])coverFile(f.files[0],id,cell)};l.appendChild(f);return l;
+  /* dal testo incollato all'indirizzo dell'immagine */
+  function imageLink(t){
+    t=String(t||'').trim();
+    if(/^data:image\//i.test(t))return t;
+    try{
+      var u=new URL(t),inner=u.searchParams.get('imgurl')||u.searchParams.get('mediaurl');
+      if(inner)u=new URL(inner);
+      if(u.protocol==='http:')u.protocol='https:';
+      return u.protocol==='https:'?u.href:'';
+    }catch(e){return ''}
+  }
+  function googleUrl(t,credit,c){
+    var s={libri:'libro copertina',manga:'manga copertina',film:'film locandina',serie:'serie tv locandina',cd:'album cd cover',vinili:'vinile cover'}[c]||'copertina';
+    return 'https://www.google.com/search?tbm=isch&q='+encodeURIComponent([t,credit,s].filter(Boolean).join(' '));
+  }
+  /* cerca su Google, incolla, guarda l'anteprima, conferma */
+  function coverTools(get,pick,done){
+    var w=el('div','cvw'),bt=el('div','cvb');w.appendChild(bt);
+    var g=el('button','pill','Cerca su Google');g.type='button';
+    g.onclick=function(){var x=get();if(!x.title){msg.textContent='Scrivi prima il titolo.';return}window.open(googleUrl(x.title,x.credit,x.cat),'_blank','noopener')};
+    bt.appendChild(g);
+    var f=null;
+    if(assets){var l=el('label','pill cvup','Carica foto');f=el('input');f.type='file';f.accept='image/*';f.hidden=true;f.onchange=function(){if(f.files[0])local(f.files[0]);f.value=''};l.appendChild(f);bt.appendChild(l)}
+    var inp=el('input','cvl');inp.type='text';inp.inputMode='url';inp.placeholder='Incolla qui il link dell\u2019immagine';inp.setAttribute('aria-label','Link dell\u2019immagine');inp.autocomplete='off';w.appendChild(inp);
+    var pv=el('div','cvp');w.appendChild(pv);var msg=el('div','sub');msg.setAttribute('role','status');w.appendChild(msg);
+    var seq=0,tmp='';
+    function clear(){seq++;pv.textContent='';if(tmp){URL.revokeObjectURL(tmp);tmp=''}}
+    function preview(src,use){
+      clear();var n=seq,im=new Image();msg.textContent='Carico l\u2019anteprima\u2026';
+      im.alt='Anteprima della copertina';
+      im.onerror=function(){if(n!==seq)return;msg.textContent='Questo link non mostra un\u2019immagine. Tieni premuto sulla foto e scegli \u201cCopia indirizzo immagine\u201d, oppure salvala e usa \u201cCarica foto\u201d.'};
+      im.onload=function(){
+        if(n!==seq)return;msg.textContent=Math.max(im.naturalWidth,im.naturalHeight)<250?'Immagine piccola: potrebbe vedersi sgranata.':'';
+        var ok=el('button','pill p','Usa questa'),no=el('button','pill','Scarta');ok.type=no.type='button';
+        no.onclick=function(){clear();inp.value='';msg.textContent=''};
+        ok.onclick=function(){ok.disabled=no.disabled=true;msg.textContent='Salvo\u2026';
+          Promise.resolve().then(use).then(function(){clear();inp.value='';msg.textContent=done||'\u2713 Copertina salvata'},function(){ok.disabled=no.disabled=false;msg.textContent='Non sono riuscito a salvarla. Riprova.'})};
+        var row=el('div','cvb');row.appendChild(ok);row.appendChild(no);pv.appendChild(im);pv.appendChild(row);
+      };
+      im.src=src;
+    }
+    function local(blob){
+      if(!assets){msg.textContent='Caricamento non disponibile: incolla un link.';return}
+      shrink(blob).then(function(b){var u=URL.createObjectURL(b);preview(u,function(){return assets.upload(b).then(function(r){return pick(r.id)})});tmp=u},
+        function(){msg.textContent='Non riesco a leggere questa immagine.'});
+    }
+    function read(){
+      var t=inp.value.trim();if(!t){clear();msg.textContent='';return}
+      var u=imageLink(t);
+      if(!u){clear();msg.textContent='Serve un link che inizi con https://';return}
+      if(u.indexOf('data:')===0){fetch(u).then(function(r){return r.blob()}).then(local,function(){msg.textContent='Non riesco a leggere questa immagine.'});return}
+      preview(u,function(){return pick(u)});
+    }
+    var t;inp.addEventListener('input',function(){clearTimeout(t);t=setTimeout(read,300)});
+    inp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();read()}});
+    inp.addEventListener('paste',function(e){
+      var a=e.clipboardData&&e.clipboardData.items;if(!a)return;
+      for(var i=0;i<a.length;i++)if(a[i].kind==='file'&&/^image\//.test(a[i].type)){e.preventDefault();local(a[i].getAsFile());return}
+    });
+    w.reset=function(){clear();inp.value='';msg.textContent=''};
+    return w;
   }
   function coversPaint(){
-    var b=CJ.box;if(!b||!b.isConnected)return;
-    b.msg.textContent=CJ.msg;b.go.textContent=CJ.run?'Ferma':'Cerca tutte le copertine';
-    var sig=CJ.miss.join();if(sig===b.sig)return;b.sig=sig;b.tab.textContent='';
-    if(!CJ.miss.length)return;
-    var t=el('table','cvt'),h=el('tr');['Titolo','Scaffale','Copertina'].forEach(function(x){h.appendChild(el('th','',x))});t.appendChild(h);
-    CJ.miss.forEach(function(id){
-      var it=items.filter(function(x){return x.id===id})[0];if(!it)return;
-      var tr=el('tr');tr.appendChild(el('td','',it.title+(it.credit?' \u00b7 '+it.credit:'')));tr.appendChild(el('td','',cat(it.cat).name));
-      var c=el('td');if(assets)c.appendChild(coverPick(id,c));else c.textContent='Non disponibile';tr.appendChild(c);t.appendChild(tr);
-    });
-    b.tab.appendChild(t);
+    var p=CJ.page;if(!p)return;
+    p.msg.textContent=CJ.msg;p.go.textContent=CJ.run?'Ferma':'Cerca tutte in automatico';
   }
+  function lacking(it){return !it.coverId||CJ.miss.indexOf(it.id)>=0}
+  function coversList(){
+    var p=CJ.page;if(!p||p.hidden)return;
+    var all=items.slice().sort(function(a,b){return a.title.localeCompare(b.title,'it')}),q=p.q.value.trim().toLowerCase();
+    var miss=all.filter(lacking),list=(CJ.all?all:miss).filter(function(i){return !q||(i.title+' '+(i.credit||'')).toLowerCase().indexOf(q)>=0});
+    p.fm.textContent='Senza copertina ('+miss.length+')';p.fa.textContent='Tutte ('+all.length+')';
+    p.fm.setAttribute('aria-pressed',String(!CJ.all));p.fa.setAttribute('aria-pressed',String(CJ.all));
+    p.list.textContent='';
+    if(!list.length)p.list.appendChild(el('div','sub',q?'Nessun risultato.':'Tutti i titoli hanno la copertina.'));
+    list.slice(0,CJ.shown).forEach(function(it){
+      var r=el('section','cvr'),h=el('div','cvh'),th=el('div','cvt');r.appendChild(h);h.appendChild(th);
+      function thumb(x){th.textContent='';var cv=coverNode(x);cv.style.aspectRatio=cat(x.cat).ratio;th.appendChild(cv)}
+      thumb(it);
+      var tx=el('div');tx.appendChild(el('b','',it.title));tx.appendChild(el('div','sub',[cat(it.cat).name,it.credit,it.year].filter(Boolean).join(' \u00b7 ')));h.appendChild(tx);
+      r.appendChild(coverTools(function(){return it},function(url){
+        return saveCover(it.id,url).then(function(){CJ.miss=CJ.miss.filter(function(x){return x!==it.id});var x=Object.assign({},it,{coverId:url});thumb(x)});
+      }));
+      p.list.appendChild(r);
+    });
+    if(list.length>CJ.shown){var m=el('button','pill','Mostra altri ('+(list.length-CJ.shown)+')');m.type='button';m.onclick=function(){CJ.shown+=30;var y=p.scrollTop;coversList();p.scrollTop=y};p.list.appendChild(m)}
+  }
+  function coversOpen(){
+    if(PUB)return;
+    var p=CJ.page;
+    if(!p){
+      p=CJ.page=el('div','covpage');p.setAttribute('role','dialog');p.setAttribute('aria-label','Copertine');
+      var box=el('div','cvbox');p.appendChild(box);
+      var hd=el('div','cvhd'),back=el('button','pill ic','\u2190');back.type='button';back.setAttribute('aria-label','Indietro');back.onclick=coversClose;hd.appendChild(back);hd.appendChild(el('h3','','Copertine'));box.appendChild(hd);
+      box.appendChild(el('p','sub','Puoi cercarle tutte in automatico, oppure una per una: \u201cCerca su Google\u201d, tieni premuto sull\u2019immagine, copia il suo indirizzo e incollalo qui.'));
+      p.go=el('button','pill p');p.go.type='button';p.go.onclick=function(){if(CJ.run){CJ.stop=true;CJ.msg='Mi fermo\u2026';coversPaint()}else coversRun()};box.appendChild(p.go);
+      p.msg=el('div','sub');p.msg.setAttribute('role','status');box.appendChild(p.msg);
+      var fb=el('div','cvb');box.appendChild(fb);
+      p.fm=el('button','pill cvf');p.fa=el('button','pill cvf');p.fm.type=p.fa.type='button';
+      p.fm.onclick=function(){CJ.all=false;CJ.shown=30;coversList()};p.fa.onclick=function(){CJ.all=true;CJ.shown=30;coversList()};
+      fb.appendChild(p.fm);fb.appendChild(p.fa);
+      p.q=el('input','cvl');p.q.type='search';p.q.placeholder='Cerca un titolo';p.q.setAttribute('aria-label','Cerca un titolo');p.q.oninput=function(){CJ.shown=30;coversList()};box.appendChild(p.q);
+      p.list=el('div');box.appendChild(p.list);
+      document.body.appendChild(p);
+      document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!p.hidden)coversClose()});
+    }
+    p.hidden=false;document.documentElement.classList.add('cov-on');CJ.shown=30;coversPaint();coversList();p.scrollTop=0;
+  }
+  function coversClose(){if(CJ.page)CJ.page.hidden=true;document.documentElement.classList.remove('cov-on')}
   function secCovers(sec){
-    var box=el('div','tsug');sec.appendChild(box);
-    var go=el('button','pill');go.type='button';go.onclick=function(){if(CJ.run){CJ.stop=true;CJ.msg='Mi fermo\u2026';coversPaint()}else coversRun()};
-    box.appendChild(go);box.go=go;go.textContent=CJ.run?'Ferma':'Cerca tutte le copertine';box.msg=el('div','sub');box.msg.setAttribute('role','status');box.appendChild(box.msg);box.tab=el('div');box.appendChild(box.tab);box.sig='';
-    CJ.box=box;requestAnimationFrame(coversPaint);
+    var b=el('button','pill','Apri la pagina Copertine');b.type='button';b.onclick=function(){toolsClose();coversOpen()};sec.appendChild(b);
   }
 
   /* ---------- oggetto in mano (3D) ---------- */
@@ -1040,7 +1129,7 @@
     var sI=sec('Importa da Goodreads o MyAnimeList','Carica l\u2019esportazione CSV di Goodreads o il file XML di MyAnimeList (manga). Aggiunge solo i titoli nuovi.');
     var fm=el('input');fm.type='file';fm.accept='.csv,.xml,text/csv,text/xml';fm.hidden=true;fm.onchange=function(){if(fm.files[0])importMulti(fm.files[0],il);fm.value=''};
     sI.appendChild(fm);sI.appendChild(btn('Scegli il file',function(){fm.click()}));var il=el('div','sub');sI.appendChild(il);
-    var sCv=sec('Copertine','Cerco quelle che mancano e ti elenco quelle che non trovo. Tieni l\u2019app aperta finch\u00e9 non finisco.');secCovers(sCv);
+    var sCv=sec('Copertine','Cercale in automatico, con Google o caricando una foto.');secCovers(sCv);
     var sAc=sec('Account e inviti');secAccount(sAc);
     // backup
     var sB=sec('Backup','Scarica tutta la collezione in un file, oppure ripristina da un file. Il ripristino aggiunge solo ci\u00f2 che manca.');
@@ -1429,7 +1518,7 @@
     $('title').value=it?it.title:'';$('credit').value=it?it.credit||'':'';
     $('year').value=it&&it.year?it.year:'';$('status').value=it?it.status||'own':'own';
     fillProg(it&&it.prog?it.prog:'todo');setRate(it&&it.rating?it.rating:0);$('impLink').hidden=!!it;resetLook();
-    $('file').value='';$('del').hidden=!it;$('del').textContent='Elimina';
+    $('file').value='';formCover.reset();$('del').hidden=!it;$('del').textContent='Elimina';
     var p=$('prev');if(coverId){p.src=coverUrl(coverId);p.hidden=false}else{p.hidden=true;p.removeAttribute('src')}
     $('coverBox').hidden=!assets;
     setCreditLabel();cdOnly();xFill(it);$('ov').hidden=false;
@@ -1519,6 +1608,8 @@
         coverAuto=false;coverId=r.id;var p=$('prev');p.src=coverUrl(r.id);p.hidden=false;$('err').textContent='';$('file').value='';
       }).catch(function(){$('err').textContent='Non sono riuscito a caricare la foto. Riprova.'});
   };
+  var formCover=coverTools(function(){return {title:$('title').value.trim(),credit:$('credit').value.trim(),cat:$('cat').value}},function(u){coverAuto=false;coverId=u;var p=$('prev');p.src=coverUrl(u);p.hidden=false;$('err').textContent='';dirty.ov=true},'\u2713 Scelta: premi Salva per confermare');
+  $('coverBox').appendChild(formCover);
   $('cat').addEventListener('change',function(){setCreditLabel();fillProg()});
   $('addBtn').onclick=function(){openForm(null)};
   $('cancel').onclick=closeForm;
