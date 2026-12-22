@@ -21,7 +21,9 @@
     }
     box.hidden=false;document.body.style.overflow='hidden';box.textContent='';
     var w=el('div','w'),hd=el('div','sphd');hd.appendChild(el('h3','','Spazi'));
-    var x=btn('\u2715',close,'pill ic');x.setAttribute('aria-label','Chiudi');hd.appendChild(x);w.appendChild(hd);box.appendChild(w);return w;
+    var x=btn('\u2715',close,'pill ic');x.setAttribute('aria-label','Chiudi');hd.appendChild(x);w.appendChild(hd);
+    var hold=el('div','spbody'),body=el('div');hold.appendChild(body);w.appendChild(hold);box.appendChild(w);
+    box.top=el('div','sptop');w.insertBefore(box.top,hold);if(window.Pager)window.Pager(body);return body;
   }
   function askNick(){
     var w=shell();w.appendChild(el('p','','Scegli il nome che vedranno gli altri. La tua email resta nascosta.'));
@@ -39,9 +41,9 @@
     var my=++token,s=S[cur]||S[0],mon=monday(),week=iso(mon),theme=s.themes[((weekNo(mon)%s.themes.length)+s.themes.length)%s.themes.length];
     var w=shell(),tabs=el('div','tabs');box.style.setProperty('--acc',{book:'#c9a45c',cinema:'#d0605e',music:'#5fb3a8',manga:'#a98bd9'}[s.id]);
     S.forEach(function(x,i){var b=btn(x.name,function(){cur=i;draw()});b.setAttribute('aria-pressed',String(i===cur));tabs.appendChild(b)});
-    var hb=btn('Casa',function(){cur=4;draw()});hb.setAttribute('aria-pressed',String(cur===4));tabs.insertBefore(hb,tabs.firstChild);w.appendChild(tabs);
+    var hb=btn('Casa',function(){cur=4;draw()});hb.setAttribute('aria-pressed',String(cur===4));tabs.insertBefore(hb,tabs.firstChild);box.top.appendChild(tabs);
     if(cur===4){box.style.setProperty('--acc','#c9a45c');return casa(w,my)}
-    var sub=el('div','tabs');[['tema','Tema'],['club','Club']].forEach(function(v){var b=btn(v[1],function(){view=v[0];draw()});b.setAttribute('aria-pressed',String(view===v[0]));sub.appendChild(b)});w.appendChild(sub);
+    var sub=el('div','tabs');[['tema','Tema'],['club','Club']].forEach(function(v){var b=btn(v[1],function(){view=v[0];draw()});b.setAttribute('aria-pressed',String(view===v[0]));sub.appendChild(b)});box.top.appendChild(sub);
     if(view==='club')return clubs(w,s,my);
     var t=el('div','theme');t.appendChild(el('small','','Tema della settimana dal '+mon.toLocaleDateString('it-IT',{day:'numeric',month:'long'})));t.appendChild(el('b','',theme));w.appendChild(t);
     var ta=el('textarea');ta.rows=3;ta.maxLength=800;ta.placeholder='La tua risposta';w.appendChild(ta);

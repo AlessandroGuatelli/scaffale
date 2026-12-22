@@ -69,16 +69,22 @@
     host.appendChild(b);host.appendChild(msg);if(auto)run();
   }
   function close(){tok++;box.hidden=true;if(last&&last.focus)last.focus()}
-  window.Info={open:function(it,ctx){
-    if(!box){
-      var st=el('style');st.textContent=CSS;document.head.appendChild(st);
+  var styled=false;
+  window.Info={open:function(it,ctx,host){
+    if(!styled){styled=true;var st=el('style');st.textContent=CSS+CSS.replace(/#info\{[^}]*\}|#info\[hidden\]\{[^}]*\}/g,'').replace(/#info /g,'.ifw ');document.head.appendChild(st)}
+    if(!host&&!box){
       box=el('div');box.id='info';box.hidden=true;document.body.appendChild(box);
       box.addEventListener('click',function(e){if(e.target===box)close()});
       window.addEventListener('keydown',function(e){if(e.key==='Escape'&&!box.hidden){e.stopImmediatePropagation();close()}},true);
     }
-    var my=++tok;last=document.activeElement;box.hidden=false;box.textContent='';
-    var w=el('div','win');w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label',it.title);box.appendChild(w);
-    var hd=el('div','hd2');hd.appendChild(el('h3','',it.title));var x=el('button','pill ic','\u2715');x.type='button';x.setAttribute('aria-label','Chiudi');x.onclick=close;hd.appendChild(x);w.appendChild(hd);x.focus();
+    var my=host?0:++tok,w;
+    function gone(){return host?!host.isConnected:my!==tok}
+    if(host){w=host;w.classList.add('ifw')}
+    else{
+      last=document.activeElement;box.hidden=false;box.textContent='';
+      w=el('div','win');w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label',it.title);box.appendChild(w);
+      var hd=el('div','hd2');hd.appendChild(el('h3','',it.title));var x=el('button','pill ic','\u2715');x.type='button';x.setAttribute('aria-label','Chiudi');x.onclick=close;hd.appendChild(x);w.appendChild(hd);x.focus();
+    }
     var body=el('div');body.appendChild(el('p','mu','Cerco\u2026'));w.appendChild(body);
     var ac=el('div','ac');w.appendChild(ac);
     function link(t,u){var a=el('a','pill',t);a.href=u;a.target='_blank';a.rel='noopener';ac.appendChild(a)}
@@ -89,7 +95,7 @@
     if(it.cat==='film')link('Letterboxd','https://letterboxd.com/search/'+encodeURIComponent(it.title)+'/');
     var p=it.cat==='manga'?ani(it):it.cat==='libri'?books(it):music?album(it):screen(it,ctx.tm);
     p.then(function(r){
-      if(my!==tok)return;body.textContent='';
+      if(gone())return;body.textContent='';
       if(!r){body.appendChild(el('p','mu','Non ho trovato nulla con questo titolo. Prova i collegamenti qui sotto.'));return}
       if(web(r.img)){var i=el('img');i.alt='';i.src=r.img;body.appendChild(i)}
       var meta=r.meta.filter(Boolean).join(' \u00b7 ');
@@ -102,6 +108,6 @@
       r.reviews.forEach(function(v){var d=el('div','irv');d.appendChild(el('b','',(v.who||'Anonimo')+(v.vote?' \u00b7 '+v.vote:'')));var tx=cut(plain(v.text),420),rp=el('p','',tx);d.appendChild(rp);english(d,rp,tx,false);d.appendChild(el('br'));if(web(v.url)){var a=el('a','mu','Leggi tutta');a.href=v.url;a.target='_blank';a.rel='noopener';d.appendChild(a)}body.appendChild(d)});
       var s=el('p','mu','Fonte: ');if(web(r.url)){var a=el('a','',r.src);a.href=r.url;a.target='_blank';a.rel='noopener';s.appendChild(a)}else s.appendChild(document.createTextNode(r.src));body.appendChild(s);
       if(r.tmdb)body.appendChild(el('p','mu','This product uses the TMDB API but is not endorsed or certified by TMDB.'));
-    }).catch(function(){if(my!==tok)return;body.textContent='';body.appendChild(el('p','mu','Il servizio non risponde. Riprova tra poco o usa i collegamenti qui sotto.'))});
+    }).catch(function(){if(gone())return;body.textContent='';body.appendChild(el('p','mu','Il servizio non risponde. Riprova tra poco o usa i collegamenti qui sotto.'))});
   }};
 })();
