@@ -7,7 +7,7 @@
     if(/^https?:/.test(id))return id;
     return SB_URL+'/storage/v1/object/public/covers/'+String(id).split('/').map(encodeURIComponent).join('/');
   }
-  var XKEYS=['saga','pages','pageNow','publisher','genre','quotes','vTot','vOwn','vRead','note','dStart','dEnd','sSeason','sEp','platform','cond','price','value','favT','loanTo','loanDate','tags','tk','tkd','trl','gig'];
+  var XKEYS=['saga','pages','pageNow','publisher','genre','quotes','vTot','vOwn','vRead','note','dStart','dEnd','sSeason','sEp','platform','cond','price','value','favT','loanTo','loanDate','tags','tk','tkd','trl','gig','fav'];
   function toRow(id,d){var ex={};XKEYS.forEach(function(k){var v=d[k];if(v==null||v===''||(Array.isArray(v)&&!v.length))return;ex[k]=v});return {extra:ex,id:id,cat:d.cat,title:d.title,credit:d.credit||'',year:d.year||null,status:d.status||null,prog:d.prog||'todo',rating:d.rating||null,plays:d.plays||0,cover:d.coverId||null,spotify_url:d.spotifyUrl||null,created_at:new Date(d.createdAt||Date.now()).toISOString()}}
   function fromRow(r){var o={id:r.id,cat:r.cat,title:r.title,credit:r.credit||'',status:r.status,prog:r.prog,plays:r.plays||0,createdAt:Date.parse(r.created_at)};if(r.year)o.year=r.year;if(r.rating)o.rating=r.rating;if(r.cover)o.coverId=r.cover;if(r.spotify_url)o.spotifyUrl=r.spotify_url;if(r.extra&&typeof r.extra==='object')XKEYS.forEach(function(k){if(r.extra[k]!=null)o[k]=r.extra[k]});return o}
   function emit(){var snap={docs:Array.from(CACHE.values()).map(function(it){return {id:it.id,data:function(){var o=Object.assign({},it);delete o.id;return o}}})};SUBS.forEach(function(f){f(snap)})}
@@ -707,7 +707,8 @@
       domColor(it).then(function(col){if(col)hero.style.setProperty('--hc',col)});
       var tx=el('div','a-htx');tx.appendChild(el('div','a-eye','Oggi dallo scaffale'));tx.appendChild(el('h2','',it.title));
       tx.appendChild(el('div','sub',[cat(it.cat).name,it.credit,PROG[it.cat]&&PROG[it.cat][it.prog==='doing'?1:it.prog==='done'?2:0].toLowerCase()].filter(Boolean).join(' \u00b7 ')));
-      var op=el('button','pill a-open','Apri scheda');op.type='button';op.onclick=function(){openCard(it)};tx.appendChild(op);hero.appendChild(tx);
+      var op=el('button','pill a-open','Apri scheda');op.type='button';op.onclick=function(){openCard(it)};var br=el('div','a-btns');br.appendChild(op);tx.appendChild(br);
+      if(!PUB){var fv=el('button','pill a-open a-fav','\u2665 Preferiti');fv.type='button';fv.onclick=favOpen;br.appendChild(fv)}hero.appendChild(tx);
     }else{
       var e=el('div','a-htx');e.appendChild(el('h2','',ready?'Lo scaffale ti aspetta':'Carico\u2026'));
       if(ready){var add=el('button','pill p','+ Aggiungi il primo');add.type='button';add.onclick=function(){openForm(null)};e.appendChild(add)}
@@ -816,7 +817,9 @@
     function show(){clearTimeout(t);t=setTimeout(function(){var a=document.activeElement;if(typing(a))a.scrollIntoView({block:'center',behavior:'smooth'})},250)}
     function size(){var k=vv?Math.max(0,Math.round(window.innerHeight-vv.height-vv.offsetTop)):0,r=document.documentElement;
       r.style.setProperty('--kb',k+'px');r.classList.toggle('kb',k>120);show()}
-    document.addEventListener('focusin',function(e){if(typing(e.target))show()});
+    var touch=window.matchMedia&&matchMedia('(pointer:coarse)').matches;
+    document.addEventListener('focusin',function(e){if(typing(e.target)){if(touch)document.documentElement.classList.add('typing');show()}});
+    document.addEventListener('focusout',function(){setTimeout(function(){if(!typing(document.activeElement))document.documentElement.classList.remove('typing')},150)});
     if(vv){vv.addEventListener('resize',size);vv.addEventListener('scroll',size)}
   })();
 
@@ -1346,7 +1349,7 @@
       main.appendChild(el('p','tks','Non l\u2019hai ancora segnato come visto.'));
       var b=el('button','tkgo','Visto: stampa il biglietto');b.type='button';b.onclick=function(){tkSave(it,{prog:'done',tkd:today()});ticketOpen(it,true);if(SFX){SFX.page()}};main.appendChild(b);
     }
-    t.appendChild(main);var stub=el('div','tkb');stub.appendChild(el('span','','N.'));stub.appendChild(el('b','',seen?String(L.length-ix).padStart(3,'0'):'\u2013'));stub.appendChild(el('span','','Posto unico'));t.appendChild(stub);o.appendChild(t);
+    t.appendChild(main);var stub=el('div','tkb');stub.appendChild(el('span','','N.'));stub.appendChild(el('b','',seen?String(L.length-ix).padStart(3,'0'):'\u2013'));stub.appendChild(el('span','','Posto unico'));t.appendChild(stub);tkDress(t,it);o.appendChild(t);
     var nav=el('div','tkn');
     var pv=el('button','pill ic','\u2039');pv.type='button';pv.setAttribute('aria-label','Biglietto pi\u00f9 recente');pv.disabled=ix<=0;pv.onclick=function(){ticketNav(-1)};
     var nx=el('button','pill ic','\u203a');nx.type='button';nx.setAttribute('aria-label','Biglietto precedente');nx.disabled=ix<0||ix>=L.length-1;nx.onclick=function(){ticketNav(1)};
@@ -1437,7 +1440,7 @@
     }else{
       var go=el('button','tkgo','C\u2019ero: stampa il biglietto');go.type='button';go.onclick=function(){var v=gigRead(o);v.ok=1;gigSave(it,v);gigOpen(it,true);if(SFX)SFX.page()};main.appendChild(go);
     }
-    t.appendChild(main);var stub=el('div','tkb');stub.appendChild(el('span','','N.'));stub.appendChild(el('b','',done?String(L.length-ix).padStart(3,'0'):'\u2013'));stub.appendChild(el('span','','Ingresso'));t.appendChild(stub);o.appendChild(t);
+    t.appendChild(main);var stub=el('div','tkb');stub.appendChild(el('span','','N.'));stub.appendChild(el('b','',done?String(L.length-ix).padStart(3,'0'):'\u2013'));stub.appendChild(el('span','','Ingresso'));t.appendChild(stub);tkDress(t,it);o.appendChild(t);
     var nav=el('div','tkn');
     var pv=el('button','pill ic','\u2039');pv.type='button';pv.setAttribute('aria-label','Concerto pi\u00f9 recente');pv.disabled=ix<=0;pv.onclick=function(){ticketNav(-1)};
     var nx=el('button','pill ic','\u203a');nx.type='button';nx.setAttribute('aria-label','Concerto precedente');nx.disabled=ix<0||ix>=L.length-1;nx.onclick=function(){ticketNav(1)};
@@ -1446,6 +1449,78 @@
     o.appendChild(el('p','tkc',done?'Concerto '+(ix+1)+' di '+L.length+' nel tuo diario':L.length+(L.length===1?' concerto':' concerti')+' nel tuo diario'));
     document.body.appendChild(o);try{cl.focus()}catch(e){}
   }
+  /* ---------- preferiti: titoli (it.fav) e persone seguite (user_keys "people") ---------- */
+  var PPL={list:[],got:false},FV={el:null,tab:'t',page:0};
+  function pplType(c){return c==='cd'||c==='vinili'?'music':(c==='film'||c==='serie'?'cine':'book')}
+  function pplIndex(n,t){var k=nrm(n);for(var i=0;i<PPL.list.length;i++)if(nrm(PPL.list[i].n)===k&&PPL.list[i].t===t)return i;return -1}
+  function pplLoad(){
+    var v=localStorage.getItem('k_people');try{if(v)PPL.list=JSON.parse(v)||[]}catch(e){}
+    if(PUB||!UID)return Promise.resolve();
+    return SB.from('user_keys').select('value').eq('name','people').maybeSingle().then(function(r){var x=r&&r.data&&r.data.value;if(x){try{PPL.list=JSON.parse(x)||[]}catch(e){}}PPL.got=true},function(){});
+  }
+  function pplSave(){setKey('people',JSON.stringify(PPL.list))}
+  function pplToggle(n,t,img){var i=pplIndex(n,t);if(i>=0)PPL.list.splice(i,1);else PPL.list.push({n:n,t:t,img:img&&HTTPS.test(img)?img:''});pplSave();return i<0}
+  function heartBtn(on,label,fn){
+    var b=el('button','hrt'+(on?' on':''),on?'\u2665':'\u2661');b.type='button';b.setAttribute('aria-label',label);b.setAttribute('aria-pressed',String(!!on));
+    b.onclick=function(e){e.stopPropagation();var v=fn();b.classList.toggle('on',v);b.textContent=v?'\u2665':'\u2661';b.setAttribute('aria-pressed',String(!!v))};return b;
+  }
+  // ultime uscite di una persona seguita
+  function pplNews(p){
+    if(p.t==='music')return cjson('https://itunes.apple.com/search?media=music&entity=album&attribute=artistTerm&country=IT&limit=50&term='+encodeURIComponent(p.n)).then(function(d){
+      return (d.results||[]).filter(function(r){return nrm(r.artistName).indexOf(nrm(p.n))>=0}).map(function(r){return {t:r.collectionName,d:String(r.releaseDate||'').slice(0,10)}})});
+    if(p.t==='book')return cjson('https://www.googleapis.com/books/v1/volumes?maxResults=20&orderBy=newest&printType=books&q='+encodeURIComponent('inauthor:"'+p.n+'"')).then(function(d){
+      return (d.items||[]).map(function(i){var v=i.volumeInfo||{};return {t:v.title,d:String(v.publishedDate||''),a:(v.authors||[]).join(' ')}}).filter(function(x){return nrm(x.a).indexOf(nrm(p.n))>=0})});
+    return tm('/search/person',{query:p.n}).then(function(s){var r=s&&s.results&&s.results[0];if(!r)return [];
+      return tm('/person/'+r.id+'/combined_credits').then(function(c){
+        var all=((c&&c.cast)||[]).filter(function(x){return !/self|se stess/i.test(x.character||'')&&[99,10763,10764,10767].every(function(g){return (x.genre_ids||[]).indexOf(g)<0})}).concat(((c&&c.crew)||[]).filter(function(x){return x.job==='Director'}));
+        return all.map(function(x){return {t:x.title||x.name,d:x.release_date||x.first_air_date||''}})})});
+  }
+  function pplLatest(list){
+    var seen={};return list.filter(function(x){if(!x.t||!x.d)return false;var k=nrm(x.t);if(seen[k])return false;seen[k]=1;return true}).sort(function(a,b){return b.d.localeCompare(a.d)}).slice(0,3);
+  }
+  function favClose(){if(FV.el){FV.el.remove();FV.el=null}}
+  function favOpen(){
+    if(PUB)return;favClose();var o=el('div','favov');o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label','Preferiti');FV.el=o;document.body.appendChild(o);
+    FV.page=0;favDraw();pplLoad().then(function(){if(FV.el===o)favDraw()});
+  }
+  function favDraw(){
+    var o=FV.el;if(!o)return;o.textContent='';
+    var hd=el('div','favhd'),back=el('button','pill ic','\u2190');back.type='button';back.setAttribute('aria-label','Chiudi i preferiti');back.onclick=favClose;hd.appendChild(back);hd.appendChild(el('h2','','Preferiti'));o.appendChild(hd);
+    var tabs=el('div','favtabs');o.appendChild(tabs);
+    var L=items.filter(function(i){return i.fav});
+    [['t','Titoli',L.length],['p','Persone',PPL.list.length]].forEach(function(x){var b=el('button','a-tab',x[1]+' \u00b7 '+x[2]);b.type='button';b.setAttribute('aria-pressed',String(FV.tab===x[0]));b.onclick=function(){FV.tab=x[0];FV.page=0;favDraw()};tabs.appendChild(b)});
+    var body=el('div','favbody'+(FV.tab==='p'?' ppl':''));o.appendChild(body);
+    var pg=el('div','a-pager');o.appendChild(pg);
+    var all=FV.tab==='t'?L:PPL.list.slice().sort(function(a,b){return a.n.localeCompare(b.n,'it')});
+    if(!all.length){body.appendChild(el('div','sub',FV.tab==='t'?'Tocca il cuore accanto alle stelle di un titolo e lo trovi qui.':'Nella scheda di un titolo, apri Cast, Autore o Musicisti e tocca il cuore accanto a un nome.'));return}
+    var W=body.clientWidth||innerWidth-28,H=body.clientHeight||innerHeight-200;
+    var cols=FV.tab==='t'?Math.max(3,Math.floor((W+10)/130)):Math.max(1,Math.floor((W+10)/330));
+    var rh=FV.tab==='t'?((W-10*(cols-1))/cols)*1.5+28:150,rows=Math.max(1,Math.floor((H+10)/(rh+10))),per=cols*rows,n=Math.ceil(all.length/per);
+    FV.page=Math.min(FV.page,n-1);
+    body.style.gridTemplateColumns='repeat('+cols+',minmax(0,1fr))';body.style.gridTemplateRows='repeat('+rows+',minmax(0,1fr))';
+    all.slice(FV.page*per,(FV.page+1)*per).forEach(function(x){
+      if(FV.tab==='t'){var b=el('button','favit');b.type='button';var cv=coverNode(x);cv.style.aspectRatio=cat(x.cat).ratio;b.appendChild(cv);b.appendChild(el('span','',x.title));b.onclick=function(){favClose();openCard(x)};body.appendChild(b);return}
+      var c=el('div','favp'),top=el('div','favph'),av=el('i','',x.n.charAt(0));if(x.img&&HTTPS.test(x.img)){var im=el('img');im.alt='';im.src=x.img;av.textContent='';av.appendChild(im)}
+      var mine=items.filter(function(i){return nrm(i.credit||'')===nrm(x.n)&&pplType(i.cat)===x.t});
+      var tx=el('div');tx.appendChild(el('b','',x.n));tx.appendChild(el('small','',({music:'Musica',cine:'Cinema e serie',book:'Libri e manga'})[x.t]+(mine.length?' \u00b7 '+mine.length+' nel tuo scaffale':'')));
+      top.appendChild(av);top.appendChild(tx);top.appendChild(heartBtn(true,'Togli '+x.n+' dai preferiti',function(){var v=pplToggle(x.n,x.t);setTimeout(favDraw,0);return v}));c.appendChild(top);
+      var news=el('div','favn');c.appendChild(news);
+      var go=el('button','pill','Ultime uscite');go.type='button';news.appendChild(go);
+      go.onclick=function(){go.disabled=true;go.textContent='Cerco\u2026';pplNews(x).then(function(l){l=pplLatest(l||[]);news.textContent='';if(!l.length){news.appendChild(el('span','sub','Niente da mostrare.'));return}
+        l.forEach(function(r){var p=el('p','',r.t);p.appendChild(el('small','',' '+(r.d>today()?'in uscita ':'')+r.d.slice(0,4)));news.appendChild(p)})},function(){go.disabled=false;go.textContent='Non disponibile, riprova'})};
+      body.appendChild(c);
+    });
+    if(n>1){var pv=el('button','pill ic','\u2039'),nx=el('button','pill ic','\u203a');pv.type=nx.type='button';pv.setAttribute('aria-label','Pagina precedente');nx.setAttribute('aria-label','Pagina successiva');pv.disabled=FV.page<=0;nx.disabled=FV.page>=n-1;pv.onclick=function(){FV.page--;favDraw()};nx.onclick=function(){FV.page++;favDraw()};pg.appendChild(pv);pg.appendChild(el('span','sub','Pagina '+(FV.page+1)+' di '+n));pg.appendChild(nx)}
+  }
+  window.addEventListener('keydown',function(e){if(FV.el&&e.key==='Escape'){e.stopImmediatePropagation();favClose()}},true);
+  /* stile dei biglietti: A = locandina a lato, B = locandina come sfondo */
+  function tkStyle(){return localStorage.getItem('k_tkst')==='B'?'B':'A'}
+  function tkDress(t,it){
+    t.classList.add(tkStyle()==='B'?'sb':'sa');
+    var p=el('div','tkp');if(it.coverId){var u='url("'+String(coverUrl(it.coverId)).replace(/"/g,'%22')+'")';p.style.setProperty('--img',u)}else p.style.background=colors(it).bg;
+    p.appendChild(el('i'));t.insertBefore(p,t.firstChild);
+  }
+
   /* ---------- scheda "tutto in vista": copertina a sinistra e riquadri; su telefono un riquadro alla volta ---------- */
   var CARD={open:false,el:null,item:null,tab:0,data:{},tok:0},cardQ=matchMedia('(min-width:900px) and (min-height:560px)');
   var HTTPS=/^https:\/\//;
@@ -1557,10 +1632,10 @@
     if(db&&it.id){try{db.doc('pieces/'+it.id).set(dataOf(it)).catch(function(){})}catch(e){}}
     cardDraw();if(print)ticketOpen(it,true);
   }
-  function cardPeople(list){
+  function cardPeople(list,cid){
     var g=el('div','kpp');list.forEach(function(p){var r=el('div','kp'),a=el('i','',String(p.n||'?').trim().charAt(0));
       if(p.img&&HTTPS.test(p.img)){var im=el('img');im.alt='';im.loading='lazy';im.src=p.img;a.textContent='';a.appendChild(im)}
-      var t=el('div');t.appendChild(el('span','',p.n));if(p.r)t.appendChild(el('small','',p.r));r.appendChild(a);r.appendChild(t);g.appendChild(r)});
+      var t=el('div');t.appendChild(el('span','',p.n));if(p.r)t.appendChild(el('small','',p.r));r.appendChild(a);r.appendChild(t);if(cid&&!PUB&&p.n)r.appendChild(heartBtn(pplIndex(p.n,pplType(cid))>=0,'Preferito: '+p.n,function(){return pplToggle(p.n,pplType(cid),p.img)}));g.appendChild(r)});
     return g;
   }
   function cardText(host,text,en){
@@ -1583,11 +1658,12 @@
       if(d&&d.url&&HTTPS.test(d.url)){var s=el('p','kmu','Fonte: '),a=el('a','',d.src);a.href=d.url;a.target='_blank';a.rel='noopener';s.appendChild(a);h.appendChild(s)}
     }else if(key==='ppl'){
       var P=(d&&d.people)||[],C=(d&&d.crew)||[];
+      if(it.credit&&!PUB&&!(it.cat==='libri'&&d&&d.author))h.appendChild(cardPeople([{n:it.credit,r:{film:'Regia',serie:'Rete o autore',libri:'Autore',manga:'Autore',cd:'Artista',vinili:'Artista'}[it.cat]}],it.cat));
       if(it.cat==='libri'){
-        if(d&&d.author){var row=cardPeople([{n:d.author.title,img:d.author.img,r:it.credit!==d.author.title?it.credit:''}]);h.appendChild(row);h.appendChild(el('p','ktx',clip(d.author.text,900)))}else none('Nessuna notizia sull\u2019autore.');
+        if(d&&d.author){var row=cardPeople([{n:d.author.title,img:d.author.img,r:it.credit!==d.author.title?it.credit:''}],it.cat);h.appendChild(row);h.appendChild(el('p','ktx',clip(d.author.text,900)))}else none('Nessuna notizia sull\u2019autore.');
       }else if(P.length){h.appendChild(el('h5','',it.cat==='manga'?'Personaggi':music?'Formazione':'Interpreti'));h.appendChild(cardPeople(P))}
       else if(!C.length)none(it.cat==='film'?'Cast non trovato.':music?'Formazione non trovata (vale per i gruppi).':'Niente da mostrare.');
-      if(C.length){h.appendChild(el('h5','',it.cat==='manga'?'Autori':'Dietro le quinte'));h.appendChild(cardPeople(C))}
+      if(C.length){h.appendChild(el('h5','',it.cat==='manga'?'Autori':'Dietro le quinte'));h.appendChild(cardPeople(C,it.cat))}
       var same=it.credit?items.filter(function(x){return x.id!==it.id&&x.cat===it.cat&&x.credit===it.credit}).slice(0,8):[];
       if(same.length){h.appendChild(el('h5','','Nella tua collezione, stesso '+(music?'artista':it.cat==='film'||it.cat==='serie'?'regista':'autore')));
         same.forEach(function(x){var b=el('button','klk',x.title);b.type='button';b.onclick=function(){openCard(x)};h.appendChild(b)})}
@@ -1660,7 +1736,7 @@
     var hd=el('header','khd'),cv=coverNode(it);cv.style.aspectRatio=cat(it.cat).ratio;
     var cvb=el('button','kcv');cvb.style.setProperty('--r',cat(it.cat).ratio);cvb.type='button';cvb.setAttribute('aria-label','Guarda l\u2019oggetto in 3D');cvb.appendChild(cv);cvb.onclick=function(){openHold(it)};hd.appendChild(cvb);
     var info=el('div','kinfo');info.appendChild(el('h2','',it.title));info.appendChild(el('p','kmu',holdLine(it)));
-    var st=el('div','kst');for(var n=1;n<=5;n++)(function(n){var b=el('button',(it.rating||0)>=n?'on':'','\u2605');b.type='button';b.disabled=PUB;b.setAttribute('aria-label',n+' su 5');b.onclick=function(){cardSave({rating:it.rating===n?0:n})};st.appendChild(b)})(n);info.appendChild(st);
+    var st=el('div','kst');for(var n=1;n<=5;n++)(function(n){var b=el('button',(it.rating||0)>=n?'on':'','\u2605');b.type='button';b.disabled=PUB;b.setAttribute('aria-label',n+' su 5');b.onclick=function(){cardSave({rating:it.rating===n?0:n})};st.appendChild(b)})(n);if(!PUB)st.appendChild(heartBtn(!!it.fav,'Titolo preferito',function(){var v=!fresh(CARD.item).fav;cardSave({fav:v||null});return v}));info.appendChild(st);
     if(PROG[it.cat]){var sg=el('div','kseg');[['todo',0],['doing',1],['done',2]].forEach(function(p){var b=el('button','',PROG[it.cat][p[1]]);b.type='button';b.disabled=PUB;b.setAttribute('aria-pressed',String((it.prog||'todo')===p[0]));b.onclick=function(){cardSave({prog:p[0]})};sg.appendChild(b)});info.appendChild(sg)}
     hd.appendChild(info);
     var act=el('div','kact');
@@ -1912,6 +1988,10 @@
     });
     if(lt){lt.classList.add('tmfx');menu.appendChild(lt)}
     var sb=el('button','tmfx'),stx=function(){sb.textContent=SFX.on?'Suoni: attivi':'Suoni: spenti';sb.setAttribute('aria-pressed',String(!!SFX.on))};
+    var bt=el('button','tmfx'),btx=function(){bt.textContent=tkStyle()==='B'?'Biglietto: locandina di sfondo':'Biglietto: locandina a lato'};
+    bt.type='button';bt.id='tkstSet';bt.onclick=function(){setKey('tkst',tkStyle()==='B'?'A':'B');btx()};btx();menu.appendChild(bt);
+    var sy=el('button','tmfx','Sincronizza (Letterboxd, Discogs, TMDB)');sy.type='button';sy.id='sySet';sy.onclick=function(){toolsClose();syOpen()};if(!PUB)menu.appendChild(sy);
+    var fb=el('button','tmfx','\u2665 Preferiti');fb.type='button';fb.onclick=function(){toolsClose();favOpen()};if(!PUB)menu.appendChild(fb);
     sb.type='button';sb.id='sndSet';sb.onclick=function(){SFX.set(!SFX.on);setKey('snd',SFX.on?'1':'0');stx()};stx();menu.appendChild(sb);
     back.onclick=function(){menu.hidden=false;view.hidden=true;back.hidden=true;title.textContent='Strumenti'};
   }
@@ -3553,11 +3633,12 @@
       if(seen[key]&&!ex)return;seen[key]=1;
       if(!ex){
         var nd={cat:d.cat,title:d.title.slice(0,120),credit:(d.credit||'').slice(0,120),status:d.status,prog:d.prog,createdAt:now+k};
-        if(d.year)nd.year=d.year;if(d.cover)nd.coverId=d.cover;if(d.rating)nd.rating=d.rating;
+        if(d.year)nd.year=d.year;if(d.dEnd){nd.dEnd=d.dEnd;if(d.cat==='film')nd.tkd=d.dEnd}if(d.cover)nd.coverId=d.cover;if(d.rating)nd.rating=d.rating;
         var id=newId();A[key]=Object.assign({id:id},nd);jobs.push({id:id,d:nd});made++;return;
       }
       var p=Object.assign({},ex);delete p.id;var ch=false;
       if(!p.year&&d.year){p.year=d.year;ch=true}
+      if(d.dEnd&&!p.dEnd){p.dEnd=d.dEnd;if(d.cat==='film'&&!p.tkd)p.tkd=d.dEnd;ch=true}
       if(!p.coverId&&d.cover){p.coverId=d.cover;ch=true}
       if(!p.rating&&d.rating){p.rating=d.rating;ch=true}
       if(p.status==='wish'&&d.status==='own'){p.status='own';ch=true}
@@ -3723,7 +3804,7 @@
       var m=dv.getUint16(p+10,true),cs=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),el=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
       var name=dec.decode(u8.subarray(p+46,p+46+nl)),base=name.split('/').pop().toLowerCase();
       p+=46+nl+el+cl;
-      if(want.indexOf(base)<0||name.slice(-1)==='/')continue;
+      if(want.indexOf(base)<0||name.slice(-1)==='/'||/(^|\/)(deleted|orphaned)\//i.test(name))continue;
       var st=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true),data=u8.slice(st,st+cs),txt;
       if(m===0)txt=dec.decode(data);
       else if(m===8){
@@ -3735,14 +3816,14 @@
     return out;
   }
   async function syLetter(files,say){
-    var W=['ratings.csv','watched.csv','watchlist.csv'],txt={};
+    var W=['ratings.csv','watched.csv','watchlist.csv','diary.csv'],txt={};
     say('Letterboxd: leggo i file…');
     for(var i=0;i<files.length;i++){
       var f=files[i],nm=f.name.toLowerCase();
       if(/\.zip$/.test(nm)){var z=await lbUnzip(await f.arrayBuffer(),W);Object.keys(z).forEach(function(k){txt[k]=z[k]})}
       else if(W.indexOf(nm)>=0)txt[nm]=await f.text();
     }
-    if(!txt['ratings.csv']&&!txt['watched.csv']&&!txt['watchlist.csv'])throw new Error('nofile');
+    if(!txt['ratings.csv']&&!txt['watched.csv']&&!txt['watchlist.csv']&&!txt['diary.csv'])throw new Error('nofile');
     var M={};
     function put(row,patch){
       var t=(row.name||'').trim();if(!t)return;
@@ -3752,7 +3833,16 @@
     lbCsv(txt['watchlist.csv']||'').forEach(function(r){var t=(r.name||'').trim(),k=nrm(t)+'|'+(yr(r.year)||'');if(!M[k])put(r,{status:'wish',prog:'todo'})});
     lbCsv(txt['watched.csv']||'').forEach(function(r){put(r,{status:'own',prog:'done'})});
     lbCsv(txt['ratings.csv']||'').forEach(function(r){var v=parseFloat(r.rating);put(r,{status:'own',prog:'done',rating:v>0?Math.max(1,Math.min(5,Math.round(v))):0})});
-    return {list:Object.keys(M).map(function(k){return M[k]}),skipped:0};
+    // diary.csv ha la data vera di visione ("Watched Date"): tengo la più recente
+    var dated={};
+    lbCsv(txt['diary.csv']||'').forEach(function(r){
+      var d=String(r['watched date']||'').trim();if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return;
+      var k=nrm((r.name||'').trim())+'|'+(yr(r.year)||''),v=parseFloat(r.rating),p={status:'own',prog:'done'};
+      if(!M[k]||!M[k].dEnd||M[k].dEnd<d)p.dEnd=d;
+      if(v>0&&!(M[k]&&M[k].rating))p.rating=Math.max(1,Math.min(5,Math.round(v)));
+      put(r,p);if((r.name||'').trim())dated[k]=1;
+    });
+    return {list:Object.keys(M).map(function(k){return M[k]}),skipped:0,dated:Object.keys(dated).length};
   }
   function lbDownload(name,text){
     var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+text],{type:'text/csv;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500);
@@ -3773,7 +3863,7 @@
       function row(id,t,d){var r=el('div','syrow');r.appendChild(el('b',null,t));r.appendChild(el('span','st2',d));var a=el('div','lkrow');a.id=id;r.appendChild(a);card.appendChild(r);return a}
       var rd=row('syD','Discogs','CD e vinili della collezione e della lista dei desideri.');
       var rt=row('syT','TMDB','Film e serie che hai votato (Visti) e quelli da vedere.');
-      var rl=row('syL','Letterboxd','Importa lo zip dei tuoi dati (ratings, watched, watchlist) oppure esporta i film per il loro import.');
+      var rl=row('syL','Letterboxd','Importa lo zip dei tuoi dati (voti, visti, watchlist e date del diario) oppure esporta i film per il loro import.');
       var lg=el('p','st2');lg.id='syLog';lg.setAttribute('aria-live','polite');card.appendChild(lg);
       var ac=el('div','acts');var cl=el('button','btn','Chiudi');cl.type='button';cl.id='syX';ac.appendChild(cl);card.appendChild(ac);
       ov.appendChild(card);document.body.appendChild(ov);
@@ -3828,7 +3918,7 @@
       var r=await fn(sySay);
       sySay(name+': applico '+r.list.length+' elementi…');
       var a=await syApply(r.list);
-      sySay(name+': '+a.made+' nuovi, '+a.upd+' completati, '+a.same+' già presenti'+(r.skipped?' ('+r.skipped+' saltati: formato diverso da CD e vinile)':'')+'.');
+      sySay(name+': '+a.made+' nuovi, '+a.upd+' completati, '+a.same+' già presenti'+(r.dated!=null?(r.dated?' · '+r.dated+' con la data dal diario':' · nessuna data: nello zip non c\u2019è il diario'):'')+(r.skipped?' ('+r.skipped+' saltati: formato diverso da CD e vinile)':'')+'.');
     }catch(e){
       var m=e&&e.message||'';
       sySay(m==='nofile'?'Non trovo ratings.csv, watched.csv o watchlist.csv: scegli lo zip di Letterboxd.':(m==='nodec'||m==='zip'?'Non riesco ad aprire lo zip: prova a estrarlo e scegliere i file .csv.':(m==='notoken'?'Manca la chiave: tocca il pulsante per inserirla.':(e&&e.status===401?name+' non ha accettato la chiave: rimettila e riprova.':(e&&e.status===404?name+': profilo o elenco non trovato.':name+': non sono riuscito a leggere i dati ('+(m||'errore')+'). Riprova tra poco.')))));
@@ -3852,7 +3942,7 @@
       items=snap.docs.map(function(d){return Object.assign({id:d.id},d.data())});
       var sig=JSON.stringify(items),same=sig===lastSig;lastSig=sig;
       if(first){enter=true;first=false;render();if(PUB){var pi=new URLSearchParams(location.search).get('i'),pit=pi&&items.filter(function(x){return x.id===pi})[0];if(pit)setTimeout(function(){openCard(pit)},900)}}else if(!same){clearTimeout(rdT);rdT=setTimeout(render,items.length>150?700:120)}
-      if(!sweepOnce){sweepOnce=true;if(!PUB&&UID)SB.from('user_keys').select('value').eq('name','snd').maybeSingle().then(function(r){var v=r&&r.data&&r.data.value;if(SFX&&(v==='0'||v==='1')&&(v==='1')!==!!SFX.on)SFX.load(v==='1')},function(){});setTimeout(sweepCovers,2500);setTimeout(loanReminder,3500);getKey('goals').then(function(v){if(v){try{localStorage.setItem('goals',v)}catch(e){}}}).catch(function(){});setTimeout(novitaAuto,7000)}
+      if(!sweepOnce){sweepOnce=true;pplLoad();if(!PUB&&UID)SB.from('user_keys').select('value').eq('name','tkst').maybeSingle().then(function(r){var v=r&&r.data&&r.data.value;if(v==='A'||v==='B')localStorage.setItem('k_tkst',v)},function(){});if(!PUB&&UID)SB.from('user_keys').select('value').eq('name','snd').maybeSingle().then(function(r){var v=r&&r.data&&r.data.value;if(SFX&&(v==='0'||v==='1')&&(v==='1')!==!!SFX.on)SFX.load(v==='1')},function(){});setTimeout(sweepCovers,2500);setTimeout(loanReminder,3500);getKey('goals').then(function(v){if(v){try{localStorage.setItem('goals',v)}catch(e){}}}).catch(function(){});setTimeout(novitaAuto,7000)}
     },function(){clearTimeout(timer);ready=true;showNote('Non riesco a leggere la collezione salvata. Riprova più tardi.');render()});
   })();
 })();

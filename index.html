@@ -1363,6 +1363,41 @@ button.kep{cursor:pointer}.kep i{font-style:normal;color:var(--mute);min-width:2
 .tkt.gig{overflow-y:auto}
 .tkt.gig .tk2{flex-wrap:wrap}.tkt.gig .tk2 label{flex:1 1 150px}
 @media(max-width:500px){.tkt.gig .tkb{width:70px}.tkt.gig{-webkit-mask:none}}
+
+/* preferiti */
+.kst .hrt{margin-left:8px}.hrt{background:none;border:0;cursor:pointer;color:var(--mute);font-size:22px;line-height:1;padding:4px 6px;flex:none}.hrt.on,.kst button.hrt.on{color:#e25572}.kst button.hrt:not(.on){color:var(--mute)}
+.kp .hrt{margin-left:auto}
+.a-btns{display:flex;gap:8px;flex-wrap:wrap}@media(min-width:900px){.a-btns{justify-content:center}}
+.favov{position:fixed;inset:0;z-index:34;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom));box-sizing:border-box}
+.favhd{display:flex;align-items:center;gap:12px}.favhd h2{margin:0;font:400 28px 'Instrument Serif',Georgia,serif}
+.favtabs{display:flex;gap:6px}
+.favbody{flex:1;min-height:0;display:grid;gap:10px;align-content:start;overflow:hidden}
+.favbody>.sub{grid-column:1/-1}
+.favit{background:none;border:0;padding:0;color:inherit;cursor:pointer;display:flex;flex-direction:column;gap:4px;align-items:center;min-height:0;min-width:0}
+.favit .cv{width:100%;max-height:calc(100% - 22px);border-radius:8px;overflow:hidden}
+.favit span{font-size:12px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.favp{border:1px solid var(--soft);border-radius:14px;padding:10px;background:var(--card);display:flex;flex-direction:column;gap:6px;min-height:0;overflow:hidden}
+.favph{display:flex;align-items:center;gap:10px}.favph>div{flex:1;min-width:0;display:flex;flex-direction:column}.favph small{color:var(--mute);font-size:12px}
+.favph>i{width:42px;height:42px;flex:none;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--soft);font-style:normal}.favph img{width:100%;height:100%;object-fit:cover}
+.favn p{margin:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.favn small{color:var(--mute)}
+/* biglietti con la locandina */
+.tkp{position:relative;flex:none;overflow:hidden;background-size:cover}
+.tkp:before,.tkp i{content:"";position:absolute;inset:0;background:var(--img,none) center/cover no-repeat}
+.tkt.sa,.tkt.gig.sa{-webkit-mask:none;overflow:hidden;width:min(94vw,620px)}
+.tkt.sa .tkp{width:170px;align-self:stretch;min-height:240px}.tkt.sa .tkp:before{display:none}
+.tkt.sb{position:relative;-webkit-mask:none;overflow:hidden;color:#fff;background:#14101a}
+.tkt.sb .tkp{position:absolute;inset:0}.tkt.sb .tkp i:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0d0a14ee 25%,#0d0a14a6 75%,#0d0a14d9)}
+.tkt.sb .tkm,.tkt.sb .tkb{position:relative;color:#f3e9d2}.tkt.sb .tks,.tkt.sb .tke,.tkt.sb .tkf{color:#e8d9b8}.tkt.sb .tkb b,.tkt.sb h3{color:#fff}
+.tkt.sb .tkf input,.tkt.sb textarea{background:#0007;border-color:#fff5;color:#fff;color-scheme:dark}
+@media(max-width:560px){
+ .tkt.sa,.tkt.gig.sa{flex-wrap:wrap;overflow-y:auto}
+ .tkt.sa .tkp{width:100%;min-height:0;height:min(230px,28dvh)}
+ .tkt.sa .tkp:before{display:block;filter:blur(14px) brightness(.55);transform:scale(1.15)}
+ .tkt.sa .tkp i{background-size:contain}
+ .tkt.sa .tkm{flex:1 1 0}.tkt.sa .tkb{width:64px}
+}
+/* con la tastiera aperta i tasti restano in fondo al modulo, non coprono i campi */
+html.kb #form .acts,html.typing #form .acts{position:static}
 </style>
 <script src="app.js"></script>
 </body>
