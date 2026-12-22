@@ -1,6 +1,6 @@
 /* Scaffale: funzionamento offline */
-var V='scaffale-v4';
-var CORE=['./','index.html','app.js','spazi.js','manifest.webmanifest','icon.svg','icon-32.png','icon-180.png','icon-192.png','icon-512.png'];
+var V='scaffale-v6';
+var CORE=['./','index.html','app.js','spazi.js','casa.js','privacy.html','manifest.webmanifest','icon.svg','icon-32.png','icon-180.png','icon-192.png','icon-512.png'];
 self.addEventListener('install',function(e){e.waitUntil(caches.open(V).then(function(c){return Promise.all(CORE.map(function(u){return c.add(u).catch(function(){})}))}).then(function(){return self.skipWaiting()}))});
 self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k!==V}).map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}))});
 self.addEventListener('fetch',function(e){

@@ -282,6 +282,7 @@ a.pill{display:inline-flex;align-items:center;text-decoration:none;color:var(--i
     <div style="text-align:center;color:var(--mute);font-size:13px">oppure</div>
     <button type="button" class="btn" id="agg" style="width:100%">Continua con Google</button>
     <button type="button" class="btn" id="ank" style="width:100%">Ho un invito: entra senza email</button>
+    <a href="privacy.html" target="_blank" rel="noopener" style="color:var(--mute);font-size:13px;text-align:center">Informativa privacy</a>
   </form>
   <form class="card" id="nform" hidden>
     <h3>Entra senza email</h3>
@@ -924,8 +925,29 @@ html[data-theme=light] .xr{color:#F2E8D5}
 .tpick b{font-family:'Instrument Serif',Georgia,serif;font-size:24px;font-weight:400}.tpick span{color:var(--mute);font-size:13px}
 .tcard .lrow2{flex-wrap:wrap;width:100%}.tcard .lrow2 input[type=number]{flex:1 1 140px}.lrow2 select,.tact select{min-height:44px;border:1.5px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);padding:0 12px;font:inherit}
 .pill.danger{border-color:#c8302b;color:#ff8a80}.pill:disabled{opacity:.45}.tsug input[type=text]{width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 12px;min-height:44px;font:inherit}
-@media (max-width:440px){.top .tr{gap:2px}.top .pill.ic,#vistaBtn{width:31px;min-width:31px}#addBtn{width:33px}.top .brand{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}}
+@media (max-width:440px){.top .tr{gap:2px}.top .pill.ic,#vistaBtn{width:31px;min-width:31px}#addBtn{width:33px}.top .brand{visibility:hidden;min-width:0;overflow:hidden}}
 #aform[hidden],#nform[hidden]{display:none}
+.adm{border-top:1px solid var(--soft);padding:12px 0}.adm>b{display:block}.adm>span{display:block;color:var(--mute);font-size:13px;overflow-wrap:anywhere}
+.admb{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.admb input{width:130px;min-width:0;font:inherit;font-size:16px;color:inherit;background:transparent;border:1.5px solid var(--soft);border-radius:999px;padding:0 14px;min-height:44px}
+.tsug select{font:inherit;font-size:16px;color:inherit;background:transparent;border:1.5px solid var(--soft);border-radius:12px;padding:10px}.tsug select option{color:#111}
+/* griglia: entrata e riflesso */
+.g2{animation:g2in .45s ease-out both}@keyframes g2in{from{opacity:0;transform:translateY(12px)}}
+.g2 .cv{position:relative;overflow:hidden}
+.g2 .cv::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.28) 50%,transparent 65%);transform:translateX(-130%);transition:transform .6s ease}
+.g2:hover .cv::after,.g2:active .cv::after,.g2:focus-visible .cv::after{transform:translateX(130%)}
+.g2:hover .cv,.g2:focus-visible .cv{transform:perspective(600px) translateY(-4px) rotateY(-7deg);box-shadow:10px 16px 24px -12px rgba(0,0,0,.85)}
+/* effetti ridotti */
+html.lite *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.lite *,html.lite *::before,html.lite *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01ms!important}
+@media (prefers-reduced-motion:reduce){.g2{animation:none}.g2 .cv::after{display:none}}
+.tsug input[type=password]{font:inherit;font-size:16px;color:inherit;background:transparent;border:1.5px solid var(--soft);border-radius:12px;padding:10px}
+/* effetti di apertura */
+.fx{position:fixed;inset:0;z-index:90;pointer-events:none;overflow:hidden;animation:fxout 1.7s ease forwards}@keyframes fxout{0%,75%{opacity:1}100%{opacity:0}}
+.fx-film i{position:absolute;top:0;bottom:0;width:52%;background:repeating-linear-gradient(90deg,#4a0f12 0 18px,#7a1c20 18px 34px);animation:fxL 1.3s cubic-bezier(.6,0,.3,1) .15s forwards}.fx-film i:first-child{left:0}.fx-film i:last-of-type{right:0;animation-name:fxR}
+@keyframes fxL{to{transform:translateX(-101%)}}@keyframes fxR{to{transform:translateX(101%)}}
+.fx-film b{position:absolute;top:-10%;left:50%;width:130vw;height:120%;transform:translateX(-50%);background:linear-gradient(rgba(255,244,214,.35),transparent 80%);clip-path:polygon(48% 0,52% 0,85% 100%,15% 100%);animation:fxbeam 1.7s steps(14) forwards}@keyframes fxbeam{0%,30%{opacity:0}40%,55%,70%{opacity:1}48%,62%{opacity:.5}100%{opacity:0}}
+.fx-disc i{position:absolute;left:50%;top:50%;width:min(64vw,300px);aspect-ratio:1;margin:calc(min(64vw,300px)/-2) 0 0 calc(min(64vw,300px)/-2);border-radius:50%;background:radial-gradient(circle,#c9a45c 0 17%,#111 18% 20%,transparent 21%),repeating-radial-gradient(circle,#0b0b0b 0 3px,#232323 3px 4px);box-shadow:0 20px 60px rgba(0,0,0,.6);animation:fxdisc 1.6s cubic-bezier(.3,.7,.3,1) forwards}
+@keyframes fxdisc{from{transform:translateX(-70vw) rotate(-200deg)}55%{transform:translateX(0) rotate(180deg)}to{transform:translateY(30vh) scale(.5) rotate(540deg)}}
 .htags{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;flex-basis:100%}
 .tg{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--mute)}
 .tg.loan{border-color:#F2C46D;color:#F2C46D}

@@ -27,7 +27,7 @@
   if('serviceWorker' in navigator&&location.protocol==='https:'){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
   var dbShim={
     doc:function(path){var id=path.split('/')[1];return {
-      set:async function(d){var row=toRow(id,d),r=await SB.from('pieces').upsert(row,{onConflict:'id'});if(r.error)throw r.error;CACHE.set(id,fromRow(row));emit()},
+      set:async function(d){var row=toRow(id,d),r=await SB.from('pieces').upsert(row,{onConflict:'id'});if(r.error){if(String(r.error.message).indexOf('limite titoli')>=0)showNote('Hai raggiunto il limite di titoli impostato dall\u2019amministratore.');throw r.error}CACHE.set(id,fromRow(row));emit()},
       delete:async function(){var r=await SB.from('pieces').delete().eq('id',id);if(r.error)throw r.error;CACHE.delete(id);emit()}}},
     collection:function(){return {onSnapshot:function(ok,err){SUBS.push(ok);loadAll().then(emit,function(e){if(err)err(e)})}}}
   };
@@ -54,6 +54,7 @@
     await new Promise(function(res){
       var ov=document.getElementById('gate'),inp=document.getElementById('gcode'),er=document.getElementById('gerr');ov.hidden=false;inp.value=saved;
       if(saved)er.textContent='Questo codice non è più valido. Chiedine uno nuovo.';
+      SB.rpc('my_status').then(function(q){if(q&&q.data==='suspended'){er.textContent='Il tuo accesso è stato sospeso dall\u2019amministratore.';inp.disabled=true;document.getElementById('gok').disabled=true}},function(){});
       document.getElementById('gform').addEventListener('submit',async function(e){
         e.preventDefault();var v=inp.value.trim();if(!v)return;er.textContent='Controllo\u2026';
         var ok=await redeem(v);
@@ -761,8 +762,14 @@
     var h=document.querySelector('#hold .hint');if(h)h.textContent='Trascina per ruotare'+(L.length>1&&i>=0?' \u00b7 '+(i+1)+' di '+L.length:'');
   }
   $('hPrev').onclick=function(){holdNav(-1)};$('hNext').onclick=function(){holdNav(1)};
+  function openFx(it){
+    var k=it.cat==='film'?'film':(it.cat==='cd'||it.cat==='vinili')?'disc':'';
+    if(!k||document.documentElement.classList.contains('lite')||matchMedia('(prefers-reduced-motion: reduce)').matches||document.querySelector('.fx'))return;
+    var f=el('div','fx fx-'+k);f.setAttribute('aria-hidden','true');f.appendChild(el('i'));if(k==='film'){f.appendChild(el('b'));f.appendChild(el('i'))}
+    document.body.appendChild(f);setTimeout(function(){f.remove()},1750);
+  }
   function openHold(it,src){
-    if(!it)return;holdItem=it;clearTimeout(hct);$('hold').classList.remove('out');$('hSheet').classList.remove('on');
+    if(!it)return;holdItem=it;clearTimeout(hct);openFx(it);$('hold').classList.remove('out');$('hSheet').classList.remove('on');
     var o=buildObj(it);
     var sc=$('sc');sc.textContent='';
     var obj=el('div','obj');obj.id='obj';
@@ -846,6 +853,8 @@
     if(window.Spazi)return go();
     var sc=document.createElement('script');sc.src='spazi.js';sc.onload=go;sc.onerror=function(){sc.remove();alert('Non riesco a caricare gli Spazi: controlla la connessione.')};document.body.appendChild(sc);
   }
+  function setLite(on){document.documentElement.classList.toggle('lite',on);try{localStorage.setItem('lite',on?'1':'0')}catch(e){}}
+  try{var __l=localStorage.getItem('lite');if(__l==='1'||(__l===null&&(navigator.deviceMemory||8)<=4))document.documentElement.classList.add('lite')}catch(e){}
   function toolsOpen(){
     if(PUB)return;
     if(!TL){
@@ -857,6 +866,7 @@
     var card=el('div','card tcard');card.setAttribute('role','dialog');card.setAttribute('aria-label','Strumenti');
     var hd=el('div','thd');hd.appendChild(el('h3','','Strumenti'));
     var x=el('button','pill ic','\u2715');x.type='button';x.setAttribute('aria-label','Chiudi');x.onclick=toolsClose;hd.appendChild(x);card.appendChild(hd);
+    var lt=el('button','pill');lt.type='button';var ltx=function(){lt.textContent=document.documentElement.classList.contains('lite')?'Effetti: ridotti (tocca per completi)':'Effetti: completi (tocca per ridurre)'};lt.onclick=function(){setLite(!document.documentElement.classList.contains('lite'));ltx()};ltx();card.appendChild(lt);
     function sec(t,sub){var s=el('section','tsec');s.appendChild(el('h4','',t));if(sub)s.appendChild(el('p','sub',sub));card.appendChild(s);return s}
     function btn(label,fn,cls){var b=el('button','pill'+(cls?' '+cls:''),label);b.type='button';b.onclick=fn;return b}
     var sT=sec('Stasera cosa?','Pesco a caso tra quello che aspetta.');secTonight(sT,toolsClose);
@@ -925,7 +935,7 @@
   }
   async function galleryBox(box){
     box.textContent='';var st=el('div','sub','Controllo\u2026');box.appendChild(st);
-    var r=await SB.from('shares').select('token').limit(1).catch(function(e){return {error:e}});
+    var r=await SB.from('shares').select('token').limit(1).then(function(x){return x},function(e){return {error:e}});
     st.remove();
     if(r.error){box.appendChild(el('div','sub','Galleria non disponibile ora.'));return}
     var tok=r.data&&r.data[0]&&r.data[0].token,url=tok?location.origin+location.pathname+'?g='+tok:'';
@@ -1046,10 +1056,15 @@
   }
   async function secAccount(sec){
     var box=el('div','tsug');sec.appendChild(box);
-    var r=await SB.rpc('is_owner').catch(function(){return {error:1}});
+    var r=await SB.rpc('is_owner').then(function(x){return x},function(){return {error:1}});
     if(r.error){box.appendChild(el('div','sub','Non disponibile ora.'));return}
+    var np=el('input');np.type='password';np.placeholder='Nuova password (almeno 8)';np.setAttribute('aria-label','Nuova password');np.autocomplete='new-password';np.maxLength=72;box.appendChild(np);
+    var cpw=el('button','pill','Cambia password');cpw.type='button';box.appendChild(cpw);var cpm=el('div','sub');box.appendChild(cpm);
+    cpw.onclick=async function(){if(np.value.length<8){cpm.textContent='Servono almeno 8 caratteri.';return}cpw.disabled=true;var q=await SB.auth.updateUser({password:np.value});cpw.disabled=false;if(q.error)cpm.textContent='Non riuscito: '+q.error.message;else{np.value='';cpm.textContent='Password cambiata.'}};
+    var pl=el('a','sub','Informativa privacy');pl.href='privacy.html';pl.target='_blank';pl.rel='noopener';box.appendChild(pl);
     if(r.data===true){
-      box.appendChild(el('div','sub','Chi si iscrive ha bisogno di un codice. Ogni codice vale per una persona e scade dopo 30 giorni.'));
+      box.appendChild(el('div','sub','Sei l\u2019amministratore. Ogni codice invito vale per una persona.'));
+      var dur=el('select');dur.setAttribute('aria-label','Durata del codice');[['1','Il codice dura 1 giorno'],['7','Il codice dura 7 giorni'],['30','Il codice dura 30 giorni']].forEach(function(o){dur.appendChild(new Option(o[1],o[0]))});dur.value='30';box.appendChild(dur);
       var mk=el('button','pill p','Crea codice invito');mk.type='button';box.appendChild(mk);
       var list=el('div','tsug');box.appendChild(list);
       var draw=async function(){
@@ -1061,8 +1076,9 @@
           list.appendChild(row);
         });
       };
-      mk.onclick=async function(){mk.disabled=true;var q=await SB.from('invites').insert({}).select('code');mk.disabled=false;if(q.error)mk.textContent='Non riuscito, riprova';else{mk.textContent='Crea codice invito';draw()}};
+      mk.onclick=async function(){mk.disabled=true;var q=await SB.from('invites').insert({expires_at:new Date(Date.now()+Number(dur.value)*864e5).toISOString()}).select('code');mk.disabled=false;if(q.error)mk.textContent='Non riuscito, riprova';else{mk.textContent='Crea codice invito';draw()}};
       draw();
+      adminPeople(box);
     }else{
       box.appendChild(el('div','sub','Eliminando l\u2019account cancelli per sempre collezione, copertine caricate e chiavi salvate. Se vuoi, scarica prima un backup. Per confermare scrivi ELIMINA.'));
       var inp=el('input');inp.type='text';inp.setAttribute('aria-label','Scrivi ELIMINA per confermare');inp.placeholder='ELIMINA';inp.autocomplete='off';box.appendChild(inp);
@@ -1071,6 +1087,33 @@
       inp.oninput=function(){go.disabled=inp.value.trim().toUpperCase()!=='ELIMINA'};
       go.onclick=function(){go.disabled=true;deleteAccount(log)};
     }
+  }
+  function adminPeople(box){
+    box.appendChild(el('h4','','Persone'));
+    var msg=el('div','sub'),list=el('div','tsug');box.appendChild(list);box.appendChild(msg);
+    async function draw(){
+      var q=await SB.rpc('admin_members');
+      if(q.error||!q.data){msg.textContent='Non riesco a leggere le persone.';return}
+      list.textContent='';
+      q.data.forEach(function(p){
+        var card=el('div','adm'),boss=p.role==='owner',off=p.status==='suspended';
+        card.appendChild(el('b','',(p.nick||p.login)+(boss?' (tu)':'')));
+        card.appendChild(el('span','',(p.nick&&p.login!==p.nick?p.login+' \u00b7 ':'')+p.items+' titoli'+(off?' \u00b7 bloccato':'')+(!p.can_post?' \u00b7 sola lettura':'')+(p.max_items!=null?' \u00b7 massimo '+p.max_items:'')));
+        if(!boss){
+          var save=async function(status,post,max){msg.textContent='';var r=await SB.rpc('admin_set_member',{u:p.user_id,p_status:status,p_can_post:post,p_max:max});if(r.error||r.data!==true){msg.textContent='Modifica non salvata.';return}draw()};
+          var acts=el('div','admb'),sure=false;
+          var bl=el('button','pill'+(off?'':' danger'),off?'Riattiva':'Revoca accesso');bl.type='button';
+          bl.onclick=function(){if(!off&&!sure){sure=true;bl.textContent='Confermi?';return}save(off?'active':'suspended',p.can_post,p.max_items)};
+          var ro=el('button','pill',p.can_post?'Sola lettura':'Può scrivere');ro.type='button';ro.onclick=function(){save(p.status,!p.can_post,p.max_items)};
+          var lim=el('input');lim.type='number';lim.min=0;lim.max=100000;lim.placeholder='Limite titoli';lim.setAttribute('aria-label','Limite titoli');if(p.max_items!=null)lim.value=p.max_items;
+          var ok=el('button','pill','Salva limite');ok.type='button';ok.onclick=function(){var v=lim.value.trim(),n=v===''?null:parseInt(v,10);if(n!==null&&!(n>=0&&n<=100000)){msg.textContent='Scrivi un numero, o lascia vuoto per nessun limite.';return}save(p.status,p.can_post,n)};
+          acts.appendChild(bl);acts.appendChild(ro);acts.appendChild(lim);acts.appendChild(ok);
+          if(p.login.indexOf('@')<0){var sr=false,rp=el('button','pill','Nuova password');rp.type='button';rp.onclick=async function(){if(!sr){sr=true;rp.textContent='Confermi?';return}rp.disabled=true;var r=await SB.functions.invoke('admin-reset-password',{body:{user_id:p.user_id}});if(r.error||!r.data||!r.data.password){rp.textContent='Non riuscito';return}rp.textContent='Fatto';card.appendChild(el('div','sub','Password temporanea di '+p.login+': '+r.data.password+' (mandagliela e digli di cambiarla).'))};acts.appendChild(rp)}card.appendChild(acts);
+        }
+        list.appendChild(card);
+      });
+    }
+    draw();
   }
   function secNumbers(sec){
     var L=[],eur=function(n){return Number(n).toLocaleString('it-IT',{style:'currency',currency:'EUR'})};
@@ -1167,7 +1210,7 @@
     if(it.note){b.appendChild(el('h5','','Le tue note'));var np=el('p','xnote',it.note);b.appendChild(np)}
     var lb=el('div','loanbox');b.appendChild(lb);loanBox(it,lb);
     if(!PUB){var lk=el('button','pill','Copia link a questa scheda');lk.type='button';lk.onclick=async function(){
-      var r=await SB.from('shares').select('token').limit(1).catch(function(){return {}});var tk=r.data&&r.data[0]&&r.data[0].token;
+      var r=await SB.from('shares').select('token').limit(1).then(function(x){return x},function(){return {}});var tk=r.data&&r.data[0]&&r.data[0].token;
       if(!tk){lk.textContent='Prima crea la galleria pubblica (Strumenti)';return}
       var u=location.origin+location.pathname+'?g='+tk+'&i='+encodeURIComponent(it.id);try{await navigator.clipboard.writeText(u);lk.textContent='Link copiato'}catch(e){lk.textContent=u}};b.appendChild(lk)}
     var ex=el('div');b.appendChild(ex);ex.appendChild(el('div','sub','Cerco altri dettagli\u2026'));
@@ -2660,7 +2703,7 @@
     }catch(e){db=null}
     await SPREADY;$('look').hidden=false;
     if(localStorage.getItem('sp_new')){localStorage.removeItem('sp_new');showNote('Spotify collegato. Apri un disco e tocca Riproduci su Spotify.')}
-    var xb=el('button','pill ic');xb.type='button';xb.setAttribute('aria-label','Esci');xb.innerHTML=IC_EXIT;xb.onclick=async function(){await SB.auth.signOut();localStorage.removeItem('sp_tok');location.reload()};var vb=el('button','pill ic');vb.id='vistaBtn';vb.type='button';vb.onclick=function(){setVista(is2d()?'3d':'2d')};vb.textContent=is2d()?'3D':'2D';vb.title=is2d()?'Passa agli scaffali 3D':'Passa alla griglia 2D leggera';vb.setAttribute('aria-label',vb.title);$('addBtn').parentNode.appendChild(vb);var tlbH=el('button','pill ic');tlbH.type='button';tlbH.id='toolsBtn';tlbH.title='Strumenti e account';tlbH.setAttribute('aria-label',tlbH.title);tlbH.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg>';tlbH.onclick=toolsOpen;$('addBtn').parentNode.appendChild(tlbH);var syb=el('button','pill ic');syb.type='button';syb.id='syBtn';syb.setAttribute('aria-label','Sincronizza con Discogs e TMDB');syb.innerHTML=IC_SYNC;syb.onclick=syOpen;$('addBtn').parentNode.appendChild(syb);$('addBtn').parentNode.appendChild(xb);
+    var xb=el('button','pill ic');xb.type='button';xb.setAttribute('aria-label','Esci');xb.innerHTML=IC_EXIT;xb.onclick=async function(){await SB.auth.signOut();localStorage.removeItem('sp_tok');location.reload()};var vb=el('button','pill ic');vb.id='vistaBtn';vb.type='button';vb.onclick=function(){setVista(is2d()?'3d':'2d')};vb.textContent=is2d()?'3D':'2D';vb.title=is2d()?'Passa agli scaffali 3D':'Passa alla griglia 2D leggera';vb.setAttribute('aria-label',vb.title);$('addBtn').parentNode.appendChild(vb);var tlbH=el('button','pill ic');tlbH.type='button';tlbH.id='toolsBtn';tlbH.title='Strumenti e account';tlbH.setAttribute('aria-label',tlbH.title);tlbH.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg>';tlbH.onclick=function(){toolsOpen();var h=[].filter.call(document.querySelectorAll('#tools h4'),function(x){return x.textContent==='Account e inviti'})[0];if(h)setTimeout(function(){h.scrollIntoView({block:'start'})},60)};$('addBtn').parentNode.appendChild(tlbH);var syb=el('button','pill ic');syb.type='button';syb.id='syBtn';syb.setAttribute('aria-label','Sincronizza con Discogs e TMDB');syb.innerHTML=IC_SYNC;syb.onclick=syOpen;$('addBtn').parentNode.appendChild(syb);$('addBtn').parentNode.appendChild(xb);
     if(!assets)$('coverBox').hidden=true;
     if(!db){clearTimeout(timer);ready=true;showNote('Non riesco a collegarmi al database. Ricarica la pagina.');render();return}
     var first=true,rdT=0;
