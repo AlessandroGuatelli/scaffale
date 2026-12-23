@@ -721,36 +721,35 @@
     var stage=v==='mensola'||v==='anno'||(c&&!is2d());
     r.classList.toggle('a-stage',!!stage);
     [].forEach.call($('stages').children,function(s){s.classList.toggle('a-cur',!!stage&&s.id==='st-'+v)});
-    box.textContent='';box.dataset.v=v;c3Paint();roomBtn();
+    if(v==='spazi'&&box.dataset.v==='spazi'&&box.firstChild)return;
+    box.textContent='';box.dataset.v=v;c3Paint();
     if(stage){
       var cur=stages.filter(function(s){return s._cat&&s._cat.id===v})[0];
       if(cur&&cur._its.length)requestAnimationFrame(function(){var i=Math.max(0,cur._act),b=cur._its[i];if(b){cur._flow.scrollLeft=b.offsetLeft+b.offsetWidth/2-cur._flow.clientWidth/2;updateFlow(cur)}});
       return;
     }
-    if(v==='home'){if(stanzaOn())appRoom(box);else appHome(box)}else appPages(box,c);
+    if(v==='home')appHome(box);else if(v==='spazi')appSpazi(box);else appPages(box,c);
   }
-  /* home facoltativa "La tua stanza": spenta finché non la si attiva */
-  function stanzaOn(){try{return !PUB&&localStorage.getItem('stanza')==='1'}catch(e){return false}}
-  function roomBtn(){
-    var b=$('roomBtn'),bar=document.querySelector('.top .tr');if(PUB||!bar)return;
-    if(!b){b=el('button','pill');b.type='button';b.id='roomBtn';b.onclick=function(){try{localStorage.setItem('stanza',stanzaOn()?'0':'1')}catch(e){}appGo('home')};bar.insertBefore(b,bar.firstChild)}
-    b.hidden=AV.view!=='home'||appFiltering();b.textContent=stanzaOn()?'Classica':'Stanza';
-    b.setAttribute('aria-label',stanzaOn()?'Torna alla home classica':'Apri la tua stanza');b.setAttribute('aria-pressed',String(stanzaOn()));
+  /* atmosfera dietro il riquadro in alto, in Home e in Insieme */
+  var atmoQ=[];
+  function atmo(host){
+    if(PUB)return;
+    if(window.Atmo)return window.Atmo.mount(host);
+    atmoQ.push(host);if(atmoQ.length>1)return;
+    var sc=document.createElement('script');sc.src='atmo.js';
+    sc.onload=function(){atmoQ.splice(0).forEach(function(h){if(h.isConnected)window.Atmo.mount(h)})};
+    sc.onerror=function(){sc.remove();atmoQ.length=0};document.body.appendChild(sc);
   }
-  function appRoom(box){
-    box.dataset.v='stanza';
-    function draw(){
-      if(!box.isConnected||box.dataset.v!=='stanza')return;box.textContent='';
-      window.Stanza.render(box,{items:items,cats:CATS,cover:coverNode,colors:colors,open:openCard,go:appGo,add:function(c){if(ready)openForm(null,c)}});
-    }
-    if(window.Stanza)return draw();
-    if(document.getElementById('stanzaJs'))return;
-    var sc=document.createElement('script');sc.id='stanzaJs';sc.src='stanza.js';sc.onload=function(){if(AV.view==='home'&&!appFiltering())appRender()};
-    sc.onerror=function(){sc.remove();box.dataset.v='home';appHome(box)};document.body.appendChild(sc);
+  function appSpazi(box){
+    function draw(){if(box.isConnected&&box.dataset.v==='spazi')window.Spazi.open(box,{SB:SB,UID:UID,items:function(){return items},atmo:atmo})}
+    if(window.Spazi)return draw();
+    if(document.getElementById('spaziJs'))return;
+    var sc=document.createElement('script');sc.id='spaziJs';sc.src='spazi.js';sc.onload=draw;
+    sc.onerror=function(){sc.remove();box.textContent='Non riesco a caricare Insieme: controlla la connessione.'};document.body.appendChild(sc);
   }
   function appHome(box){
     var own=items.filter(function(i){return (i.status||'own')==='own'}),pool=(own.length?own:items).slice().sort(function(a,b){return a.id<b.id?-1:1});
-    var hero=el('section','a-hero');box.appendChild(hero);
+    var hero=el('section','a-hero');box.appendChild(hero);atmo(hero);
     if(pool.length){
       var d=new Date(),it=pool[hash(d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate())%pool.length];
       var hc=appCover(it,'a-hc');hero.appendChild(hc);
@@ -914,7 +913,7 @@
     var mn=el('div','tmenu');mn.hidden=true;
     function show(v){mn.hidden=!v;mb.setAttribute('aria-expanded',String(v))}
     function tidy(){[].slice.call(tr.children).forEach(function(b){
-      if(b.tagName!=='BUTTON'||b.id==='sBtn'||b.id==='addBtn'||b.id==='roomBtn'||b===mb)return;
+      if(b.tagName!=='BUTTON'||b.id==='sBtn'||b.id==='addBtn'||b===mb)return;
       if(!b.getAttribute('aria-label'))b.setAttribute('aria-label',b.title||b.textContent);mn.appendChild(b)})}
     tr.appendChild(mb);tr.appendChild(mn);tidy();new MutationObserver(tidy).observe(tr,{childList:true});
     mb.onclick=function(){show(mn.hidden)};
@@ -2029,11 +2028,7 @@
   /* ---------- strumenti: anno, backup, galleria, suggerimenti ---------- */
   var TL=null;
   function toolsClose(){if(TL)TL.hidden=true}
-  function spaziOpen(){
-    function go(){window.Spazi.open({SB:SB,UID:UID,items:function(){return items}})}
-    if(window.Spazi)return go();
-    var sc=document.createElement('script');sc.src='spazi.js';sc.onload=go;sc.onerror=function(){sc.remove();alert('Non riesco a caricare Insieme: controlla la connessione.')};document.body.appendChild(sc);
-  }
+  function spaziOpen(){if(AV.view==='spazi'&&AV.box)AV.box.textContent='';appGo('spazi')}
   function setLite(on){document.documentElement.classList.toggle('lite',on);try{localStorage.setItem('lite',on?'1':'0')}catch(e){}}
   try{var __l=localStorage.getItem('lite');if(__l==='1'||(__l===null&&(navigator.deviceMemory||8)<=4))document.documentElement.classList.add('lite')}catch(e){}
   function toolsOpen(){
@@ -2106,8 +2101,6 @@
     bt.type='button';bt.id='tkstSet';bt.onclick=function(){setKey('tkst',tkStyle()==='B'?'A':'B');btx()};btx();menu.appendChild(bt);
     var sy=el('button','tmfx','Sincronizza (Letterboxd, Discogs, TMDB)');sy.type='button';sy.id='sySet';sy.onclick=function(){toolsClose();syOpen()};if(!PUB)menu.appendChild(sy);
     var fb=el('button','tmfx','\u2665 Preferiti');fb.type='button';fb.onclick=function(){toolsClose();favOpen()};if(!PUB)menu.appendChild(fb);
-    var rb=el('button','tmfx'),rtx=function(){rb.textContent=stanzaOn()?'La tua stanza: attiva':'La tua stanza: disattivata';rb.setAttribute('aria-pressed',String(stanzaOn()))};
-    rb.type='button';rb.id='stanzaSet';rb.onclick=function(){try{localStorage.setItem('stanza',stanzaOn()?'0':'1')}catch(e){}rtx();toolsClose();appGo('home')};rtx();if(!PUB)menu.appendChild(rb);
     sb.type='button';sb.id='sndSet';sb.onclick=function(){SFX.set(!SFX.on);setKey('snd',SFX.on?'1':'0');stx()};stx();menu.appendChild(sb);
     back.onclick=function(){menu.hidden=false;view.hidden=true;back.hidden=true;title.textContent='Strumenti'};
   }
