@@ -118,7 +118,7 @@
     ft.appendChild(btn(nick,askNick,'lnk'));w.appendChild(ft);
     C.SB.from('theme_posts').select('id').eq('space',t.s.id).eq('week',t.week).limit(100).then(function(r){if(live()&&!r.error){var n=(r.data||[]).length;count.textContent=(n===1?'1 risposta':n+' risposte')+' \u00b7 scade domenica'}});
     C.SB.from('clubs').select('id,closed').then(function(r){if(live()&&!r.error){var n=(r.data||[]).filter(function(c){return !c.closed}).length;subs.club.textContent=n===1?'1 aperto':n+' aperti'}});
-    C.SB.from('events').select('id').gte('starts_at',new Date(Date.now()-864e5).toISOString()).then(function(r){if(live()&&!r.error){var n=(r.data||[]).length;subs.eventi.textContent=n===1?'1 in arrivo':n+' in arrivo'}});
+    C.SB.from('events').select('id').gte('starts_at',new Date(Date.now()-864e5).toISOString()).then(function(r){if(live()&&!r.error){var n=(r.data||[]).length;var say=function(k){subs.eventi.textContent=k===1?'1 in arrivo':k+' in arrivo'};say(n);dc('events').then(function(d){if(live()&&d.events)say(n+d.events.length)})}});
     C.SB.from('loan_requests').select('id,status').then(function(r){if(live()&&!r.error){var n=(r.data||[]).filter(function(x){return x.status==='pending'}).length;subs.prestiti.textContent=n?n+' in attesa':'tra amici'}});
     var r=await C.SB.rpc('home_feed');if(!live())return;feed.textContent='';
     if(r.error){feed.appendChild(el('p','msg','Non riesco a caricare le novit\u00e0.'));return}
@@ -250,7 +250,7 @@
     var wait=el('p','msg','Carico\u2026');w.appendChild(wait);
     var q=await Promise.all([C.SB.from('events').select('id,user_id,title,starts_at,place,profiles!events_user_id_fkey(nick)').gte('starts_at',new Date(Date.now()-864e5).toISOString()).order('starts_at',{ascending:true}),C.SB.from('event_rsvps').select('event_id,user_id,profiles(nick)')]);
     var ev=need(q[0]),rs=need(q[1]);if(!live())return;wait.remove();var m=el('p','msg');
-    if(!ev.length)w.appendChild(el('p','msg','Nessun evento in programma.'));
+    var none=el('p','msg','Nessun evento in programma.');if(!ev.length)w.appendChild(none);
     ev.forEach(function(e){
       var d=new Date(e.starts_at),a=el('article','in-c'),top=el('div','in-ln'),dt=el('div','in-date'),g=el('div','in-g');
       var going=rs.filter(function(r){return r.event_id===e.id}),mine=going.some(function(r){return r.user_id===C.UID});
@@ -262,7 +262,17 @@
       a.appendChild(ft);a.appendChild(btn('Nel calendario',function(){ics(e)},'lnk'));
       if(e.user_id===C.UID||C.owner)a.appendChild(twice('Elimina',async function(){var r=await C.SB.from('events').delete().eq('id',e.id);if(r.error){m.textContent='Non eliminato.';return}draw()}));
       w.appendChild(a)});
-    w.appendChild(btn('+ Nuovo evento',function(){go('eventi',{v:'evento'})},'pill in-wide'));w.appendChild(m);
+    var add=btn('+ Nuovo evento',function(){go('eventi',{v:'evento'})},'pill in-wide');w.appendChild(add);w.appendChild(m);
+    dc('events').then(function(r){
+      if(!live()||!r.events||!r.events.length)return;none.remove();
+      r.events.forEach(function(e){
+        var d=new Date(e.starts_at),a=el('article','in-c'),top=el('div','in-ln'),dt=el('div','in-date'),g=el('div','in-g');
+        dt.appendChild(el('span','in-k',d.toLocaleDateString('it-IT',{month:'short'})));dt.appendChild(el('b','',String(d.getDate())));
+        g.appendChild(el('div','in-n',e.title));g.appendChild(el('div','in-s',d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})+(e.place?' \u00b7 '+e.place:'')+' \u00b7 da Discord'));
+        top.appendChild(dt);top.appendChild(g);a.appendChild(top);
+        var ft=el('div','in-ln in-sp');ft.appendChild(btn('Nel calendario',function(){ics(e)},'lnk'));
+        ft.appendChild(btn('Apri su Discord',function(){window.open(e.url,'_blank','noopener')},'pill p'));a.appendChild(ft);w.insertBefore(a,add)});
+    });
   }
   async function eventForm(w){
     var m=el('p','msg');
