@@ -373,6 +373,13 @@
           if(r.error){send.disabled=false;m.textContent=r.error.code==='42501'?'Il tuo account è in sola lettura.':'Non pubblicato.';return}if(r.data&&r.data[0])dc('club_send',{club_id:c.id,post_id:r.data[0].id});fill()},'pill p');
         body.appendChild(send);
       }
+      if(!closed){
+        var dl=el('div','row'),open=btn('Apri su Discord',async function(){
+          open.disabled=true;open.textContent='Collego\u2026';var r=await dc('club_open',{club_id:c.id});if(!open.isConnected)return;
+          if(!r.url){open.disabled=false;open.textContent='Riprova';m.textContent=r.error||'Discord non ancora attivo';return}
+          var k=el('a','pill p in-wide','Vai alla discussione \u2197');k.href=r.url;k.target='_blank';k.rel='noopener';k.style.textDecoration='none';k.style.textAlign='center';open.replaceWith(k)},'pill in-wide');
+        dl.appendChild(open);body.appendChild(dl);body.appendChild(m);
+      }
       var dm=btn('Messaggi da Discord (possibili spoiler)',async function(){
         dm.disabled=true;var r=await dc('club_read',{club_id:c.id});if(!dm.isConnected)return;
         if(r.error||!r.on){dm.textContent=r.error||'Discord non ancora attivo';return}
