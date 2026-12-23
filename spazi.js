@@ -41,6 +41,7 @@
    +'#spazi .in-box{min-width:0;display:flex;flex-direction:column;gap:8px}#spazi .in-sec{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px}'
    +'#spazi .in-shelf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}#spazi .in-pp{display:flex;flex-direction:column;gap:3px;min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}#spazi .in-pp .in-cv{width:100%;height:auto;aspect-ratio:2/3;border-radius:10px}#spazi .in-pt{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
    +'@media(min-width:900px){#spazi .sptop .tabs{width:460px}#spazi .in-shelf{grid-template-columns:repeat(4,minmax(0,92px))}#spazi .in-club{padding:18px 22px}#spazi .in-stage .in-club>.in-cv{width:124px}#spazi .in-club>.in-g{gap:5px}#spazi .in-ct{font-size:34px}#spazi .in-cols{margin-top:8px}#spazi .in-box .in-c{padding:8px 12px}#spazi .in-box .in-cv{width:34px;height:48px;font-size:9px}#spazi .in-box .in-pp .in-cv{width:100%;height:auto;font-size:14px}#spazi .in-foot{margin-top:8px}}'
+   +'#spazi .in-recs:not(:empty){margin-top:14px}#spazi .in-recs .in-bt{align-items:center;margin-top:6px}'
    +'#spazi .in-foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}'
    +'.in-ph{display:grid;place-items:center;overflow:hidden;padding:6px;box-sizing:border-box;text-align:center;background:linear-gradient(160deg,color-mix(in srgb,var(--accent,#c9a45c) 80%,#000),color-mix(in srgb,var(--accent,#c9a45c) 40%,#000))!important;color:#fff;font:700 clamp(13px,2vw,22px)/1.1 "Instrument Serif",Georgia,serif}.in-ph>span{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}'
    +'.in-mini{width:34px!important;height:50px!important;flex:none;border-radius:6px!important;object-fit:cover;padding:2px!important;font-size:8px!important}#spazi .post .who .in-g{flex:1;min-width:0}'
@@ -268,6 +269,7 @@
     open.forEach(function(c,i){stage.appendChild(hero(c,q[i].data||[]))});
     if(!open.length){var e=el('section','in-c in-empty');e.appendChild(el('span','in-t','Nessun club aperto'));e.appendChild(el('span','in-s','Proponi un titolo, gli altri votano e si parte.'));stage.appendChild(e)}
     w.appendChild(stage);
+    var recs=el('section','in-box in-recs');w.appendChild(recs);received(recs,live);
     var cols=el('div','in-cols');w.appendChild(cols);
     /* prossimi titoli */
     var nx=el('section','in-box'),hd=el('div','in-sec');hd.appendChild(el('span','in-k','Prossimi titoli'));
@@ -290,6 +292,23 @@
     if(!cards.length){more.appendChild(el('p','msg','Ancora niente di nuovo.'));return}
     if(cards.length>3)mh.appendChild(btn('Tutte',function(){go('club',{v:'novita'})},'lnk'));
     cards.slice(0,3).forEach(function(a){more.appendChild(a)});
+  }
+  /* ---------- consigli ricevuti ---------- */
+  async function received(host,live){
+    var q=await Promise.all([C.SB.from('recommendations').select('*').eq('to_id',C.UID).order('created_at',{ascending:false}).limit(12),C.SB.from('profiles').select('user_id,nick')]);
+    if(!live()||q[0].error||!(q[0].data||[]).length)return;
+    var names={};(q[1].data||[]).forEach(function(p){names[p.user_id]=p.nick});
+    try{localStorage.setItem('recSeen',q[0].data[0].created_at)}catch(e){}
+    var hd=el('div','in-sec');hd.appendChild(el('span','in-k','Consigliati a te'));host.appendChild(hd);
+    var g=el('div','in-grid');host.appendChild(g);
+    q[0].data.forEach(function(r){
+      var a=el('div','in-c in-ln'),t=el('div','in-g');a.appendChild(cover(r.title,r.cover,'in-mini'));a.appendChild(t);
+      t.appendChild(el('div','in-n',r.title));t.appendChild(el('div','in-s','Da '+(names[r.from_id]||'un amico')+(r.note?': \u00ab'+r.note+'\u00bb':'')));
+      var bt=el('div','in-bt');t.appendChild(bt);
+      if(C.has(r.cat,r.title))bt.appendChild(el('span','in-s','Gi\u00e0 in collezione'));
+      else{var add=btn('+ Desideri',function(){add.disabled=true;C.wish(r).then(function(){add.textContent='Nei desideri \u2713'},function(){add.disabled=false;add.textContent='Riprova'})},'pill p');bt.appendChild(add)}
+      var rm=btn('Togli',async function(){rm.disabled=true;var d=await C.SB.from('recommendations').delete().eq('id',r.id);if(d.error){rm.disabled=false;return}a.remove();if(!g.firstChild)host.textContent=''},'lnk');bt.appendChild(rm);
+      g.appendChild(a)});
   }
   /* la scheda grande di un club in corso */
   function hero(c,P){
