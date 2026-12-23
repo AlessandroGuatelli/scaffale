@@ -587,7 +587,7 @@
     pv.setAttribute('aria-label','Pagina precedente');nx.setAttribute('aria-label','Pagina successiva');
     nav.appendChild(pv);nav.appendChild(lab);nav.appendChild(nx);host.parentNode.insertBefore(nav,host.nextSibling);
     var P=[[0,0]],cur=0,t,W=0;
-    var ATOM='.in-club,button,input,select,textarea,img,canvas,svg,video,iframe,label,.kp,.post,li,.lrow2,.bar,.goal,.syrow,.sg';
+    var ATOM='.in-club,.in-hb,.in-pp,button,input,select,textarea,img,canvas,svg,video,iframe,label,.kp,.post,li,.lrow2,.bar,.goal,.syrow,.sg';
     function boxes(){
       var base=host.getBoundingClientRect().top-host.scrollTop,B=[];
       function add(r){if(r.height>1&&r.width>0)B.push([r.top-base,r.bottom-base])}
@@ -740,8 +740,36 @@
     sc.onload=function(){atmoQ.splice(0).forEach(function(h){if(h.isConnected)window.Atmo.mount(h)})};
     sc.onerror=function(){sc.remove();atmoQ.length=0};document.body.appendChild(sc);
   }
+  /* ---------- Esc: torna indietro di un livello ---------- */
+  var escFrom=null;
+  function escSeen(s){var l=document.querySelectorAll(s);for(var i=l.length-1;i>=0;i--)if(l[i].getClientRects().length&&getComputedStyle(l[i]).visibility!=='hidden')return l[i];return null}
+  var ESC_OVER='#intro,#auth,#gate,#tools,#ov,#ov2,#cr,#hold,#kard,#info,#spm,.favov,.covpage,.cvm,.hmenu,.tmenu,.ov,[role=dialog],[role=alertdialog]';
+  function escCovered(){
+    if(escSeen(ESC_OVER)||document.documentElement.classList.contains('inroom'))return true;
+    var t=document.elementFromPoint(innerWidth/2,innerHeight/2);
+    return !!(t&&t!==document.body&&t!==document.documentElement&&!t.closest('.a-app,#nav,header,#sp,#stages,#hero,.dust,.grain,.lux,.c3d'));
+  }
+  window.addEventListener('keydown',function(e){
+    if(e.key!=='Escape'||e.defaultPrevented)return;
+    function mine(){e.preventDefault();e.stopImmediatePropagation()}
+    var x=escSeen('.in-sug');if(x){x.remove();return mine()}
+    x=escSeen('#sugg');if(x){x.hidden=true;return mine()}
+    x=escSeen('.cvm');if(x){var c=x.querySelector('[aria-label=Chiudi]');if(c){c.click();return mine()}}
+    if(escSeen('.favov.per')){perClose();return mine()}
+    if(escCovered()){
+      /* chiuso un pannello aperto dalle impostazioni, si torna lì */
+      var from=escFrom;
+      if(from&&escSeen(from))setTimeout(function(){if(!escSeen(from)&&!escCovered()){escFrom=null;toolsOpen()}},0);
+      return;
+    }
+    var f=document.activeElement;
+    if(f&&/INPUT|TEXTAREA|SELECT/.test(f.tagName)&&f.id!=='q'){f.blur();return mine()}
+    if(!$('sp').hidden){$('sBtn').click();if(query){query='';$('q').value='';buildStages()}return mine()}
+    if(AV.view==='spazi'&&window.Spazi&&window.Spazi.back&&window.Spazi.back())return mine();
+    if(AV.view!=='home'){appGo('home');return mine()}
+  },true);
   function appSpazi(box){
-    function draw(){if(box.isConnected&&box.dataset.v==='spazi')window.Spazi.open(box,{SB:SB,UID:UID,items:function(){return items},atmo:atmo})}
+    function draw(){if(box.isConnected&&box.dataset.v==='spazi')window.Spazi.open(box,{SB:SB,UID:UID,items:function(){return items},atmo:atmo,search:function(c,t){return searchOnline(c,t,'','','')}})}
     if(window.Spazi)return draw();
     if(document.getElementById('spaziJs'))return;
     var sc=document.createElement('script');sc.id='spaziJs';sc.src='spazi.js';sc.onload=draw;
@@ -1166,7 +1194,7 @@
   }
   function coversClose(){if(CJ.page)CJ.page.hidden=true;document.documentElement.classList.remove('cov-on')}
   function secCovers(sec){
-    var b=el('button','pill','Apri la pagina Copertine');b.type='button';b.onclick=function(){toolsClose();coversOpen()};sec.appendChild(b);
+    var b=el('button','pill','Apri la pagina Copertine');b.type='button';b.onclick=function(){toolsClose();escFrom='.covpage';coversOpen()};sec.appendChild(b);
   }
 
   /* ---------- oggetto in mano (3D) ---------- */
@@ -2038,7 +2066,7 @@
       TL.addEventListener('click',function(e){if(e.target===TL)toolsClose()});
       document.body.appendChild(TL);
     }
-    TL.textContent='';
+    TL.textContent='';escFrom=null;
     var card=el('div','card tcard');card.setAttribute('role','dialog');card.setAttribute('aria-label','Strumenti');
     var hd=el('div','thd');hd.appendChild(el('h3','','Strumenti'));
     var x=el('button','pill ic','\u2715');x.type='button';x.setAttribute('aria-label','Chiudi');x.onclick=toolsClose;hd.appendChild(x);card.appendChild(hd);
@@ -2089,7 +2117,7 @@
     secs.forEach(function(s){
       var name=s.querySelector('h4').textContent,b=el('button','tmt');b.type='button';b.innerHTML=tIcon(name);b.appendChild(el('span','',name));
       b.onclick=function(){
-        if(name==='Copertine'){toolsClose();coversOpen();return}
+        if(name==='Copertine'){toolsClose();escFrom='.covpage';coversOpen();return}
         menu.hidden=true;view.hidden=false;back.hidden=false;title.textContent=name;s.querySelector('h4').hidden=true;
         view.textContent='';var body=el('div');view.appendChild(body);body.appendChild(s);makePager(body);
       };
@@ -2099,8 +2127,8 @@
     var sb=el('button','tmfx'),stx=function(){sb.textContent=SFX.on?'Suoni: attivi':'Suoni: spenti';sb.setAttribute('aria-pressed',String(!!SFX.on))};
     var bt=el('button','tmfx'),btx=function(){bt.textContent=tkStyle()==='B'?'Biglietto: locandina di sfondo':'Biglietto: locandina a lato'};
     bt.type='button';bt.id='tkstSet';bt.onclick=function(){setKey('tkst',tkStyle()==='B'?'A':'B');btx()};btx();menu.appendChild(bt);
-    var sy=el('button','tmfx','Sincronizza (Letterboxd, Discogs, TMDB)');sy.type='button';sy.id='sySet';sy.onclick=function(){toolsClose();syOpen()};if(!PUB)menu.appendChild(sy);
-    var fb=el('button','tmfx','\u2665 Preferiti');fb.type='button';fb.onclick=function(){toolsClose();favOpen()};if(!PUB)menu.appendChild(fb);
+    var sy=el('button','tmfx','Sincronizza (Letterboxd, Discogs, TMDB)');sy.type='button';sy.id='sySet';sy.onclick=function(){toolsClose();escFrom='#syov';syOpen()};if(!PUB)menu.appendChild(sy);
+    var fb=el('button','tmfx','\u2665 Preferiti');fb.type='button';fb.onclick=function(){toolsClose();escFrom='.favov';favOpen()};if(!PUB)menu.appendChild(fb);
     sb.type='button';sb.id='sndSet';sb.onclick=function(){SFX.set(!SFX.on);setKey('snd',SFX.on?'1':'0');stx()};stx();menu.appendChild(sb);
     back.onclick=function(){menu.hidden=false;view.hidden=true;back.hidden=true;title.textContent='Strumenti'};
   }
@@ -3982,7 +4010,7 @@
       var rl=row('syL','Letterboxd','Importa lo zip dei tuoi dati (voti, visti, watchlist e date del diario) oppure esporta i film per il loro import.');
       var lg=el('p','st2');lg.id='syLog';lg.setAttribute('aria-live','polite');card.appendChild(lg);
       var ac=el('div','acts');var cl=el('button','btn','Chiudi');cl.type='button';cl.id='syX';ac.appendChild(cl);card.appendChild(ac);
-      ov.appendChild(card);document.body.appendChild(ov);
+      ov.id='syov';ov.appendChild(card);document.body.appendChild(ov);
       cl.onclick=function(){ov.hidden=true};
       ov.addEventListener('click',function(e){if(e.target===ov)ov.hidden=true});
       document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!ov.hidden&&!SY.busy)ov.hidden=true});
