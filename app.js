@@ -721,7 +721,7 @@
     var stage=v==='mensola'||v==='anno'||(c&&!is2d());
     r.classList.toggle('a-stage',!!stage);
     [].forEach.call($('stages').children,function(s){s.classList.toggle('a-cur',!!stage&&s.id==='st-'+v)});
-    box.textContent='';box.dataset.v=v;c3Paint();
+    box.textContent='';box.dataset.v=v;c3Paint();roomBtn();
     if(stage){
       var cur=stages.filter(function(s){return s._cat&&s._cat.id===v})[0];
       if(cur&&cur._its.length)requestAnimationFrame(function(){var i=Math.max(0,cur._act),b=cur._its[i];if(b){cur._flow.scrollLeft=b.offsetLeft+b.offsetWidth/2-cur._flow.clientWidth/2;updateFlow(cur)}});
@@ -729,8 +729,14 @@
     }
     if(v==='home'){if(stanzaOn())appRoom(box);else appHome(box)}else appPages(box,c);
   }
-  /* home facoltativa "La tua stanza": spenta finché non la si attiva da Strumenti */
+  /* home facoltativa "La tua stanza": spenta finché non la si attiva */
   function stanzaOn(){try{return !PUB&&localStorage.getItem('stanza')==='1'}catch(e){return false}}
+  function roomBtn(){
+    var b=$('roomBtn'),bar=document.querySelector('.top .tr');if(PUB||!bar)return;
+    if(!b){b=el('button','pill');b.type='button';b.id='roomBtn';b.onclick=function(){try{localStorage.setItem('stanza',stanzaOn()?'0':'1')}catch(e){}appGo('home')};bar.insertBefore(b,bar.firstChild)}
+    b.hidden=AV.view!=='home'||appFiltering();b.textContent=stanzaOn()?'Classica':'Stanza';
+    b.setAttribute('aria-label',stanzaOn()?'Torna alla home classica':'Apri la tua stanza');b.setAttribute('aria-pressed',String(stanzaOn()));
+  }
   function appRoom(box){
     box.dataset.v='stanza';
     function draw(){
@@ -908,7 +914,7 @@
     var mn=el('div','tmenu');mn.hidden=true;
     function show(v){mn.hidden=!v;mb.setAttribute('aria-expanded',String(v))}
     function tidy(){[].slice.call(tr.children).forEach(function(b){
-      if(b.tagName!=='BUTTON'||b.id==='sBtn'||b.id==='addBtn'||b===mb)return;
+      if(b.tagName!=='BUTTON'||b.id==='sBtn'||b.id==='addBtn'||b.id==='roomBtn'||b===mb)return;
       if(!b.getAttribute('aria-label'))b.setAttribute('aria-label',b.title||b.textContent);mn.appendChild(b)})}
     tr.appendChild(mb);tr.appendChild(mn);tidy();new MutationObserver(tidy).observe(tr,{childList:true});
     mb.onclick=function(){show(mn.hidden)};
