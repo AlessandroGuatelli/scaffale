@@ -1,4 +1,4 @@
-/* Scaffale: Insieme (bacheca, club, eventi, prestiti) */
+/* Scaffale: Club (club, eventi, tema, prestiti) */
 (function(){
   var S=[
    {id:'book',name:'Libri',cats:['libri'],themes:['Un libro che ti ha tenuto sveglio','Il finale che non ti aspettavi','Un libro da regalare a chiunque','Un classico che ti ha sorpreso','La frase che hai sottolineato','Un libro iniziato e mai finito','Il personaggio che vorresti conoscere','Una copertina che ti ha convinto','Un libro letto in un giorno','Il libro che rileggeresti oggi','Un esordio da scoprire','Un libro che parla di casa','La tua prossima lettura']},
@@ -21,8 +21,21 @@
    +'#spazi .post{border-top:1px solid var(--soft,#444);padding:12px 0;overflow-wrap:anywhere;animation:spin2 .35s ease-out both}@keyframes spin2{from{opacity:0;transform:translateY(8px)}}#spazi .post .who{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:600}#spazi .post .ref{color:var(--mute,#999);font-size:14px}#spazi .post p{margin:6px 0 0;white-space:pre-wrap}'
    +'#spazi .row{display:flex;gap:8px;align-items:flex-start;margin-top:10px}#spazi .row input{flex:1;min-width:0}#spazi .bar{margin-top:8px;font-size:13px}#spazi .bar i{display:block;height:6px;border-radius:9px;background:var(--soft,#444);overflow:hidden;margin-top:3px}#spazi .bar em{display:block;height:100%;background:var(--accent,#c9a45c)}'
    +'#spazi article>small{display:block;color:var(--mute,#999)}#spazi article>b{display:block;font:700 24px/1.15 "Instrument Serif",Georgia,serif}'
+   +'#spazi .in-me{flex:none;min-height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--soft,#444);background:transparent;color:var(--mute,#999);font:inherit;font-size:13px}'
+   +'#spazi .in-seg{display:flex;gap:4px;padding:4px;margin:2px 0 6px;border-radius:999px;background:var(--card,#211b14);border:1px solid var(--soft,#444)}#spazi .in-sg{flex:1;min-width:0;min-height:40px;border:0;border-radius:999px;background:transparent;color:var(--mute,#999);font:600 14px/1 inherit;font-family:inherit;cursor:pointer}#spazi .in-sg[aria-pressed=true]{background:var(--ink,#eee);color:var(--bg,#111)}'
+   +'#spazi .in-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px}'
+   +'#spazi .in-club{display:flex;gap:14px;align-items:stretch;text-align:left;padding:14px;min-width:0;border-radius:20px;border:1px solid var(--soft,#444);background:linear-gradient(150deg,color-mix(in srgb,var(--accent,#c9a45c) 16%,var(--card,#211b14)),var(--card,#211b14) 70%);color:inherit;font:inherit;cursor:pointer}#spazi .in-club:hover{border-color:var(--ink,#eee)}'
+   +'#spazi .in-club .in-cv{width:88px;height:128px;border-radius:10px;font-size:40px;box-shadow:0 8px 18px rgba(0,0,0,.25)}#spazi .in-club .in-g{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}#spazi .in-ct{font:700 24px/1.1 "Instrument Serif",Georgia,serif;overflow-wrap:anywhere}'
+   +'#spazi .in-pb{display:block;height:7px;border-radius:9px;background:var(--soft,#444);overflow:hidden;margin-top:auto}#spazi .in-pb i{display:block;height:100%;background:var(--accent,#c9a45c)}#spazi .in-ft{display:flex;justify-content:space-between;align-items:center;min-height:30px}'
+   +'#spazi .in-new{flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:150px;border-style:dashed;background:transparent;text-align:center}#spazi .in-plus{font:700 40px/1 "Instrument Serif",Georgia,serif}'
+   +'#spazi .in-news{margin-top:6px}#spazi .in-arch{display:flex;flex-wrap:wrap;gap:8px;align-items:center}'
+   +'#spazi .in-det{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px;align-items:start}#spazi .in-det .in-cv{width:76px;height:110px;border-radius:10px}'
+   +'#spazi .in-dc{flex-wrap:wrap}#spazi .in-dc>*{flex:1 1 150px;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center}#spazi .row>.pill{flex:none}#spazi .in-dc>.pill{flex:1 1 150px}'
+   +'.a-app[data-v=spazi] #spazi{align-self:stretch;width:100%}#spazi .w{width:100%}#spazi .sphd,#spazi .sptop,#spazi .spbody,#spazi .w>.pgn{width:100%}#spazi .in-hero{position:relative;overflow:hidden;min-height:170px;display:flex;flex-direction:column;justify-content:flex-end;border-radius:20px}'
+   +'@media(min-width:900px){#spazi .in-det{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}#spazi .in-seg{align-self:flex-start;min-width:460px}#spazi .sptop{display:flex;justify-content:center}}@media(max-width:899px){#spazi .sptop .in-seg{width:100%}}'
    +'#spazi .msg{color:var(--mute,#999);font-size:14px}#spazi .lnk{background:none;border:0;color:var(--mute,#999);font:inherit;font-size:13px;min-height:36px;text-decoration:underline}';
-  var C,box,host,css,tab='bacheca',sub=null,nick=null,token=0;
+  var TABS=[['club','Club'],['eventi','Eventi'],['tema','Tema'],['prestiti','Prestiti']];
+  var C,box,host,css,tab='club',sub=null,nick=null,token=0;
   function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
   function btn(x,fn,c){var b=el('button',c||'pill',x);b.type='button';b.onclick=fn;return b}
   function monday(){var d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d}
@@ -45,12 +58,14 @@
     if(!alive()){box=el('div');box.id='spazi';host.textContent='';host.appendChild(box)}
     box.textContent='';
     var w=el('div','w');box.appendChild(w);
-    if(!title){var home=el('div','in-home');w.appendChild(home);return home}
     var hd=el('div','sphd');
     if(back){var bk=btn('\u2190',back,'pill ic');bk.setAttribute('aria-label','Indietro');hd.appendChild(bk)}
-    hd.appendChild(el('h3','',title));w.appendChild(hd);
-    var hold=el('div','spbody'),body=el('div');hold.appendChild(body);w.appendChild(hold);
-    box.top=el('div','sptop');w.insertBefore(box.top,hold);if(window.Pager)window.Pager(body);return body;
+    hd.appendChild(el('h3','',title));
+    if(!back&&nick)hd.appendChild(btn(nick,askNick,'in-me'));
+    w.appendChild(hd);
+    box.top=el('div','sptop');w.appendChild(box.top);
+    if(!back&&nick){var nv=el('nav','in-seg');TABS.forEach(function(x){var b=btn(x[1],function(){go(x[0])},'in-sg');b.setAttribute('aria-pressed',String(tab===x[0]));nv.appendChild(b)});box.top.appendChild(nv)}
+    var hold=el('div','spbody'),body=el('div');hold.appendChild(body);w.appendChild(hold);if(window.Pager)window.Pager(body);return body;
   }
   /* collegamento a Discord: se non è configurato non succede niente */
   async function dc(action,extra){
@@ -59,7 +74,7 @@
       return r.data||{on:false}}catch(e){return{error:'Discord non risponde'}}
   }
   function askNick(){
-    var w=shell('Insieme',nick?function(){go('bacheca')}:null);w.appendChild(el('p','','Scegli il nome che vedranno gli altri. La tua email resta nascosta.'));
+    var w=shell('Il tuo nickname',nick?function(){go(tab)}:null);w.appendChild(el('p','','Scegli il nome che vedranno gli altri. La tua email resta nascosta.'));
     var i=el('input');i.type='text';i.maxLength=24;i.value=nick||'';i.placeholder='Nickname';w.appendChild(i);
     var m=el('p','msg');
     w.appendChild(btn('Salva',async function(){
@@ -74,12 +89,11 @@
     var my=++token,live=function(){return my===token&&alive()},w;
     function fail(){if(live())w.appendChild(el('p','msg','Non riesco a caricare. Riprova.'))}
     if(sub){
-      var v=({tema:[themeView,'Il tema'],anno:[yearView,'Il nostro anno'],club:[clubView,'Club'],proposte:[proposals,'Prossimo titolo'],evento:[eventForm,'Nuovo evento'],discord:[discordView,'Discord'],novita:[newsView,'Dagli amici']})[sub.v];
+      var v=({anno:[yearView,'Il nostro anno'],club:[clubView,'Club'],proposte:[proposals,'Prossimo titolo'],evento:[eventForm,'Nuovo evento'],discord:[discordView,'Discord'],novita:[newsView,'Dagli amici']})[sub.v];
       w=shell(v[1],function(){go(tab)});v[0](w,live,my).catch(fail);return;
     }
-    if(tab==='bacheca'){w=shell();board(w,live).catch(fail);return}
-    var p={club:[clubs,'Club'],eventi:[events,'Eventi'],prestiti:[loans,'Prestiti']}[tab];
-    w=shell(p[1],function(){go('bacheca')});p[0](w,live,my).catch(fail);
+    var p={club:clubs,eventi:events,tema:themeView,prestiti:loans}[tab];
+    w=shell('Club');p(w,live,my).catch(fail);
   }
 
   /* ---------- bacheca ---------- */
@@ -100,34 +114,6 @@
     var r=await C.SB.rpc('home_feed');if(!live())return;
     feedCards(need(r)).forEach(function(a){w.appendChild(a)});
   }
-  async function board(w,live){
-    var t=weekly(),h=el('section','in-c in-hero'),tx=el('div','in-htx');h.appendChild(tx);
-    tx.appendChild(el('span','in-k','Tema della settimana \u00b7 '+t.s.name));tx.appendChild(el('span','in-t',t.text));
-    var count=el('div','in-s','Scade domenica');tx.appendChild(count);
-    tx.appendChild(btn('Rispondi',function(){go('bacheca',{v:'tema'})},'pill p'));w.appendChild(h);if(C.atmo)C.atmo(h);
-    var sec=el('div','in-sec');sec.appendChild(el('span','in-k','Dagli amici'));
-    var all=btn('Tutte',function(){go('bacheca',{v:'novita'})},'lnk');all.hidden=true;sec.appendChild(all);w.appendChild(sec);
-    var feed=el('div','in-feed');feed.appendChild(el('p','msg','Carico\u2026'));w.appendChild(feed);
-    var tiles=el('nav','in-tiles'),subs={};
-    [['club','Club','\ud83d\udcda'],['eventi','Eventi','\ud83d\udcc5'],['prestiti','Prestiti','\ud83e\udd1d']].forEach(function(x){
-      var b=btn('',function(){go(x[0])},'in-tile');b.appendChild(el('span','in-ic',x[2]));b.appendChild(el('b','',x[1]));subs[x[0]]=el('small','',' ');b.appendChild(subs[x[0]]);tiles.appendChild(b)});
-    w.appendChild(tiles);
-    var ft=el('div','in-foot');
-    ft.appendChild(btn('Discord',function(){go('bacheca',{v:'discord'})},'lnk'));
-    ft.appendChild(btn('Il nostro '+new Date().getFullYear(),function(){go('bacheca',{v:'anno'})},'lnk'));
-    ft.appendChild(btn(nick,askNick,'lnk'));w.appendChild(ft);
-    C.SB.from('theme_posts').select('id').eq('space',t.s.id).eq('week',t.week).limit(100).then(function(r){if(live()&&!r.error){var n=(r.data||[]).length;count.textContent=(n===1?'1 risposta':n+' risposte')+' \u00b7 scade domenica'}});
-    C.SB.from('clubs').select('id,closed').then(function(r){if(live()&&!r.error){var n=(r.data||[]).filter(function(c){return !c.closed}).length;subs.club.textContent=n===1?'1 aperto':n+' aperti'}});
-    C.SB.from('events').select('id').gte('starts_at',new Date(Date.now()-864e5).toISOString()).then(function(r){if(live()&&!r.error){var n=(r.data||[]).length;var say=function(k){subs.eventi.textContent=k===1?'1 in arrivo':k+' in arrivo'};say(n);dc('events').then(function(d){if(live()&&d.events)say(n+d.events.length)})}});
-    C.SB.from('loan_requests').select('id,status').then(function(r){if(live()&&!r.error){var n=(r.data||[]).filter(function(x){return x.status==='pending'}).length;subs.prestiti.textContent=n?n+' in attesa':'tra amici'}});
-    var r=await C.SB.rpc('home_feed');if(!live())return;feed.textContent='';
-    if(r.error){feed.appendChild(el('p','msg','Non riesco a caricare le novit\u00e0.'));return}
-    var cards=feedCards(r.data);
-    if(!cards.length){feed.appendChild(el('p','msg','Niente di nuovo negli ultimi 30 giorni.'));return}
-    cards.slice(0,8).forEach(function(a){feed.appendChild(a)});
-    function trim(){while(feed.children.length>1&&feed.scrollHeight>feed.clientHeight+1)feed.removeChild(feed.lastChild);all.hidden=feed.children.length>=cards.length}
-    requestAnimationFrame(trim);
-  }
   async function discordView(w,live){
     var wait=el('p','msg','Controllo\u2026');w.appendChild(wait);
     var s=await dc('status');if(!live())return;wait.remove();
@@ -142,7 +128,7 @@
   }
   async function themeView(w,live){
     var t=weekly(),s=t.s,h=card1('in-hero');
-    h.appendChild(el('span','in-k','Tema della settimana \u00b7 '+s.name));h.appendChild(el('span','in-t',t.text));w.appendChild(h);
+    h.appendChild(el('span','in-k','Tema della settimana \u00b7 '+s.name));h.appendChild(el('span','in-t',t.text));h.appendChild(el('span','in-s','Scade domenica'));w.appendChild(h);if(C.atmo)C.atmo(h);
     var ta=el('textarea');ta.rows=3;ta.maxLength=800;ta.placeholder='La tua risposta';w.appendChild(ta);
     var sel=el('select');sel.appendChild(new Option('Allega un titolo (facoltativo)',''));
     C.items().filter(function(i){return s.cats?s.cats.indexOf(i.cat)>=0:['libri','manga','film','serie'].indexOf(i.cat)<0}).map(function(i){return String(i.title||'').slice(0,200)}).filter(Boolean).sort(function(a,b){return a.localeCompare(b,'it')}).forEach(function(n){sel.appendChild(new Option(n,n))});
@@ -151,12 +137,12 @@
     var m=el('p','msg'),send=btn('Pubblica',async function(){
       var v=ta.value.trim();if(!v){m.textContent='Scrivi qualcosa prima di pubblicare.';return}
       send.disabled=true;
-      var r=await C.SB.from('theme_posts').insert({space:s.id,week:t.week,body:v,ref:sel.value||null,spoiler:ck.checked});
+      var r=await C.SB.from('theme_posts').insert({space:s.id,week:t.week,body:v,ref:sel.value||null,spoiler:ck.checked}).select('id');
       if(r.error){send.disabled=false;m.textContent=roErr(r,'Non pubblicato, riprova.');return}
+      if(r.data&&r.data[0])dc('theme_send',{post_id:r.data[0].id});
       if(live())draw();
     },'pill p in-wide');
     w.appendChild(send);w.appendChild(m);
-    if(C.owner){var pub=btn('Pubblica il tema su Discord',async function(){pub.disabled=true;var r=await dc('theme',{week:t.week,text:t.text});pub.textContent=r.error?r.error:!r.on?'Discord non ancora attivo':r.already?'Gi\u00e0 pubblicato':'Pubblicato su Discord \u2713'},'lnk');w.appendChild(pub)}
     var list=el('div');list.appendChild(el('p','msg','Carico\u2026'));w.appendChild(list);
     var r=await C.SB.from('theme_posts').select('id,user_id,body,ref,spoiler,created_at,profiles(nick)').eq('space',s.id).eq('week',t.week).order('created_at',{ascending:false}).limit(100);
     if(!live())return;list.textContent='';
@@ -191,24 +177,38 @@
   function day(v){return new Date(v+'T12:00:00').toLocaleDateString('it-IT',{day:'numeric',month:'long'})}
   function who(p){return (p.profiles&&p.profiles.nick)||'?'}
   /* ---------- club ---------- */
+  function kind(c){return space(c.space).name}
   async function clubs(w,live){
     var wait=el('p','msg','Carico\u2026');w.appendChild(wait);
     var all=need(await C.SB.from('clubs').select('*').order('created_at',{ascending:false}));if(!live())return;
     var open=all.filter(function(c){return !c.closed}),done=all.filter(function(c){return c.closed});
     var pr=await Promise.all(open.map(function(c){return C.SB.from('club_progress').select('user_id,done,profiles(nick)').eq('club_id',c.id)}));
     if(!live())return;wait.remove();
-    if(!open.length)w.appendChild(el('p','msg','Nessun club aperto. Proponete un titolo e votate.'));
+    var grid=el('div','in-grid');
     open.forEach(function(c,i){
-      var P=pr[i].data||[],me=(P.filter(function(p){return p.user_id===C.UID})[0]||{}).done||0;
-      var a=card1('in-club'),top=el('div','in-ln'),g=el('div','in-g');
-      a.appendChild(el('span','in-k',space(c.space).name));top.style.marginTop='10px';
-      top.appendChild(thumb(c.title));g.appendChild(el('div','in-n',c.title));
-      g.appendChild(el('div','in-s',(me?'Sei a '+c.unit+' '+Math.min(me,c.total)+' di '+c.total:'Non hai ancora iniziato')+(c.deadline?' \u00b7 entro il '+day(c.deadline):'')));
-      var bar=el('div','bar'),tr=el('i'),f=el('em');f.style.width=Math.min(100,me/c.total*100)+'%';tr.appendChild(f);bar.appendChild(tr);g.appendChild(bar);
-      top.appendChild(g);a.appendChild(top);
-      var ft=el('div','in-ln in-sp');ft.appendChild(avatars(P.map(who)));ft.appendChild(btn('Apri',function(){go('club',{v:'club',c:c})},'pill p'));a.appendChild(ft);w.appendChild(a)});
-    w.appendChild(btn(C.owner?'+ Nuovo club':'Proponi il prossimo titolo',function(){go('club',{v:'proposte'})},'pill in-wide'));
-    if(done.length){w.appendChild(el('span','in-k','Archivio'));done.forEach(function(c){var b=btn(c.title,function(){go('club',{v:'club',c:c})},'pill in-wide');w.appendChild(b)})}
+      var P=pr[i].data||[],me=(P.filter(function(p){return p.user_id===C.UID})[0]||{}).done||0,pc=Math.min(100,Math.round(me/c.total*100));
+      var a=btn('',function(){go('club',{v:'club',c:c})},'in-club'),g=el('span','in-g');
+      a.appendChild(thumb(c.title));
+      g.appendChild(el('span','in-k',kind(c)));g.appendChild(el('span','in-ct',c.title));
+      var late=c.deadline&&new Date(c.deadline+'T23:59:59')<new Date();
+      g.appendChild(el('span','in-s',(me?c.unit+' '+Math.min(me,c.total)+' di '+c.total:'Da iniziare')+(c.deadline?' \u00b7 '+(late?'scaduto il ':'entro il ')+day(c.deadline):'')));
+      var bar=el('span','in-pb'),fl=el('i');fl.style.width=pc+'%';bar.appendChild(fl);g.appendChild(bar);
+      var ft=el('span','in-ft');ft.appendChild(avatars(P.map(who)));ft.appendChild(el('b','',pc+'%'));g.appendChild(ft);
+      a.appendChild(g);grid.appendChild(a)});
+    var add=btn('',function(){go('club',{v:'proposte'})},'in-club in-new');add.appendChild(el('span','in-plus','+'));add.appendChild(el('b','',C.owner?'Nuovo club':'Proponi un titolo'));
+    add.appendChild(el('span','in-s','Si propone, si vota, si parte'));grid.appendChild(add);
+    w.appendChild(grid);
+    var more=el('div','in-news');w.appendChild(more);
+    var ft=el('div','in-foot');
+    ft.appendChild(btn('Discord',function(){go('club',{v:'discord'})},'lnk'));
+    ft.appendChild(btn('Il nostro '+new Date().getFullYear(),function(){go('club',{v:'anno'})},'lnk'));
+    w.appendChild(ft);
+    if(done.length){var ar=el('div','in-arch');ar.appendChild(el('span','in-k','Archivio'));done.forEach(function(c){ar.appendChild(btn(c.title,function(){go('club',{v:'club',c:c})},'pill'))});w.appendChild(ar)}
+    var r=await C.SB.rpc('home_feed');if(!live()||r.error)return;
+    var cards=feedCards(r.data);if(!cards.length)return;
+    var hd=el('div','in-sec');hd.appendChild(el('span','in-k','Dagli amici'));
+    if(cards.length>2)hd.appendChild(btn('Tutte',function(){go('club',{v:'novita'})},'lnk'));
+    more.appendChild(hd);var lst=el('div','in-grid');cards.slice(0,2).forEach(function(a){lst.appendChild(a)});more.appendChild(lst);
   }
   async function clubView(w,live,my){var a=card(sub.c,my,false,!!sub.c.closed);w.appendChild(a)}
   var prop='book';
@@ -333,74 +333,75 @@
       var a=p.animate([{transform:'translate(0,0) rotate(0)'},{transform:'translate('+(Math.random()*120-60)+'px,'+(innerHeight+40)+'px) rotate('+(Math.random()*900-450)+'deg)'}],{duration:1600+Math.random()*1400,easing:'cubic-bezier(.2,.6,.6,1)'});a.onfinish=(function(x){return function(){x.remove()}})(p)}
   }
   function card(c,my,fold,closed){
-    var a=el('article','in-c');
-    a.appendChild(el('b','',c.title));
-    a.appendChild(el('small','',c.total+' '+(c.total===1?c.unit:({pagina:'pagine',capitolo:'capitoli',volume:'volumi',episodio:'episodi',minuto:'minuti',traccia:'tracce'})[c.unit])+(c.deadline?' \u00b7 entro il '+day(c.deadline):'')));
-    var body=el('div');
-    a.appendChild(body);fill();
+    var a=el('div','in-det'),L=el('section','in-c'),R=el('section','in-c');a.appendChild(L);a.appendChild(R);
+    var head=el('div','in-ln'),g=el('div','in-g');head.appendChild(thumb(c.title));
+    g.appendChild(el('span','in-k',kind(c)));g.appendChild(el('span','in-t',c.title));
+    g.appendChild(el('span','in-s',c.total+' '+(c.total===1?c.unit:({pagina:'pagine',capitolo:'capitoli',volume:'volumi',episodio:'episodi',minuto:'minuti',traccia:'tracce'})[c.unit])+(c.deadline?' \u00b7 entro il '+day(c.deadline):'')));
+    head.appendChild(g);L.appendChild(head);
+    var lb=el('div'),rb=el('div'),m=el('p','msg');L.appendChild(lb);L.appendChild(m);R.appendChild(el('span','in-k','Discussione'));R.appendChild(rb);fill();
     async function fill(){
-      body.textContent='';body.appendChild(el('p','msg','Carico\u2026'));
+      lb.textContent='';rb.textContent='';rb.appendChild(el('p','msg','Carico\u2026'));
       var q=await Promise.all([
         C.SB.from('club_progress').select('user_id,done,profiles(nick)').eq('club_id',c.id),
         C.SB.from('club_posts').select('id,user_id,at,body,profiles(nick)').eq('club_id',c.id).order('at',{ascending:true}),
         C.SB.rpc('club_post_count',{c:c.id})]);
       if(my!==token)return;
-      body.textContent='';
-      if(q[0].error||q[1].error){body.appendChild(el('p','msg','Non riesco a caricare il club.'));return}
+      lb.textContent='';rb.textContent='';
+      if(q[0].error||q[1].error){rb.appendChild(el('p','msg','Non riesco a caricare il club.'));return}
       var prog=q[0].data,posts=q[1].data,mine=(prog.filter(function(p){return p.user_id===C.UID})[0]||{}).done||0;
       prog.forEach(function(p){
-        var r=el('div','bar');r.appendChild(el('span','',who(p)+' \u00b7 '+c.unit+' '+p.done));var tr=el('i'),f=el('em');f.style.width=Math.min(100,p.done/c.total*100)+'%';tr.appendChild(f);r.appendChild(tr);body.appendChild(r)});
-      var m=el('p','msg');
+        var r=el('div','bar');r.appendChild(el('span','',who(p)+' \u00b7 '+c.unit+' '+p.done));var tr=el('i'),f=el('em');f.style.width=Math.min(100,p.done/c.total*100)+'%';tr.appendChild(f);r.appendChild(tr);lb.appendChild(r)});
+      async function save(k){
+        if(!(k>=0&&k<=c.total)){m.textContent='Scrivi un numero da 0 a '+c.total+'.';return}
+        var r=await C.SB.from('club_progress').upsert({club_id:c.id,user_id:C.UID,done:k,updated_at:new Date().toISOString()},{onConflict:'club_id,user_id'});
+        if(r.error){m.textContent='Non salvato.';return}if(k!==mine)dc('club_progress',{club_id:c.id});if(k===c.total&&mine<c.total)party();m.textContent='';fill()}
       if(!closed){
-        var row=el('div','row'),i=input('number','Dove sei arrivato ('+c.unit+')',mine||'');i.min=0;i.max=c.total;row.appendChild(i);
-        row.appendChild(btn('Aggiorna',async function(){
-          var k=parseInt(i.value,10);if(!(k>=0&&k<=c.total)){m.textContent='Scrivi un numero da 0 a '+c.total+'.';return}
-          var r=await C.SB.from('club_progress').upsert({club_id:c.id,user_id:C.UID,done:k,updated_at:new Date().toISOString()},{onConflict:'club_id,user_id'});
-          if(r.error){m.textContent='Non salvato.';return}if(k!==mine)dc('club_progress',{club_id:c.id});if(k===c.total&&mine<c.total)party();fill()}));
-        body.appendChild(row);
+        var row=el('div','row'),i=input('number','Dove sei ('+c.unit+')',mine||'');i.min=0;i.max=c.total;row.appendChild(i);
+        row.appendChild(btn('Aggiorna',function(){save(parseInt(i.value,10))},'pill p'));
+        if(mine<c.total)row.appendChild(btn('+1',function(){save(mine+1)}));
+        lb.appendChild(row);
       }
+      if(!posts.length)rb.appendChild(el('p','msg','Ancora nessun commento.'));
       posts.forEach(function(p){
         var x=el('div','post'),h=el('div','who');h.appendChild(el('span','',who(p)+' \u00b7 '+c.unit+' '+p.at));
         if(p.user_id===C.UID||C.owner)h.appendChild(twice('Elimina',async function(){var r=await C.SB.from('club_posts').delete().eq('id',p.id);if(r.error){m.textContent='Non eliminato.';return}fill()}));
-        x.appendChild(h);x.appendChild(el('p','',p.body));body.appendChild(x)});
+        x.appendChild(h);x.appendChild(el('p','',p.body));rb.appendChild(x)});
       var hid=(q[2].data||0)-posts.length;
-      if(hid>0)body.appendChild(el('p','msg','\ud83d\udd12 '+(hid===1?'1 commento più avanti di te':hid+' commenti più avanti di te')+'.'));
+      if(hid>0)rb.appendChild(el('p','msg','\ud83d\udd12 '+(hid===1?'1 commento pi\u00f9 avanti di te':hid+' commenti pi\u00f9 avanti di te')+'.'));
       if(!closed){
-        var ta=el('textarea');ta.rows=2;ta.maxLength=800;ta.placeholder='Commento fino a '+c.unit+' '+mine+': lo vede chi ci è arrivato';ta.setAttribute('aria-label','Commento');body.appendChild(ta);
+        var ta=el('textarea');ta.rows=2;ta.maxLength=800;ta.placeholder='Commento fino a '+c.unit+' '+mine+': lo vede chi ci \u00e8 arrivato';ta.setAttribute('aria-label','Commento');rb.appendChild(ta);
         var send=btn('Commenta',async function(){
           var t=ta.value.trim();if(!t)return;send.disabled=true;
           var r=await C.SB.from('club_posts').insert({club_id:c.id,at:mine,body:t}).select('id');
-          if(r.error){send.disabled=false;m.textContent=r.error.code==='42501'?'Il tuo account è in sola lettura.':'Non pubblicato.';return}if(r.data&&r.data[0])dc('club_send',{club_id:c.id,post_id:r.data[0].id});fill()},'pill p');
-        body.appendChild(send);
+          if(r.error){send.disabled=false;m.textContent=r.error.code==='42501'?'Il tuo account \u00e8 in sola lettura.':'Non pubblicato.';return}if(r.data&&r.data[0])dc('club_send',{club_id:c.id,post_id:r.data[0].id});fill()},'pill p in-wide');
+        rb.appendChild(send);
       }
-      if(!closed){
-        var dl=el('div','row'),open=btn('Apri su Discord',async function(){
-          open.disabled=true;open.textContent='Collego\u2026';var r=await dc('club_open',{club_id:c.id});if(!open.isConnected)return;
-          if(!r.url){open.disabled=false;open.textContent='Riprova';m.textContent=r.error||'Discord non ancora attivo';return}
-          var k=el('a','pill p in-wide','Vai alla discussione \u2197');k.href=r.url;k.target='_blank';k.rel='noopener';k.style.textDecoration='none';k.style.textAlign='center';open.replaceWith(k)},'pill in-wide');
-        dl.appendChild(open);body.appendChild(dl);body.appendChild(m);
-      }
-      var dm=btn('Messaggi da Discord (possibili spoiler)',async function(){
+      var row2=el('div','row in-dc');
+      var dm=btn('Leggi da Discord (spoiler)',async function(){
         dm.disabled=true;var r=await dc('club_read',{club_id:c.id});if(!dm.isConnected)return;
         if(r.error||!r.on){dm.textContent=r.error||'Discord non ancora attivo';return}
         var list=el('div');(r.messages||[]).forEach(function(p){var x=el('div','post'),h=el('div','who');h.appendChild(el('span','',p.who+' \u00b7 '+ago(p.at)));x.appendChild(h);x.appendChild(el('p','',p.text));list.appendChild(x)});
-        if(!list.firstChild)list.appendChild(el('p','msg','Nessun messaggio scritto su Discord.'));dm.replaceWith(list)},'lnk');
-      body.appendChild(dm);
+        if(!list.firstChild)list.appendChild(el('p','msg','Nessun messaggio scritto su Discord.'));rb.appendChild(list);dm.remove()});
+      if(!closed){var open=btn('Apri su Discord',async function(){
+          open.disabled=true;open.textContent='Collego\u2026';var r=await dc('club_open',{club_id:c.id});if(!open.isConnected)return;
+          if(!r.url){open.disabled=false;open.textContent='Riprova';m.textContent=r.error||'Discord non ancora attivo';return}
+          var k=el('a','pill p','Vai alla discussione \u2197');k.href=r.url;k.target='_blank';k.rel='noopener';open.replaceWith(k)});
+        row2.appendChild(open)}
+      row2.appendChild(dm);rb.appendChild(row2);
       if(C.owner){
-        if(!closed)body.appendChild(twice('Chiudi il club (va in archivio)',async function(){var r=await C.SB.from('clubs').update({closed:true}).eq('id',c.id);if(r.error){m.textContent='Non chiuso.';return}go('club')}));
-        body.appendChild(twice('Elimina il club',async function(){var r=await C.SB.from('clubs').delete().eq('id',c.id);if(r.error){m.textContent='Non eliminato.';return}go('club')}));
+        if(!closed)lb.appendChild(twice('Chiudi il club (va in archivio)',async function(){var r=await C.SB.from('clubs').update({closed:true}).eq('id',c.id);if(r.error){m.textContent='Non chiuso.';return}go('club')}));
+        lb.appendChild(twice('Elimina il club',async function(){var r=await C.SB.from('clubs').delete().eq('id',c.id);if(r.error){m.textContent='Non eliminato.';return}go('club')}));
       }
-      body.appendChild(m);
     }
     return a;
   }
   window.Spazi={open:async function(h,ctx){
-    host=h;C=ctx;tab='bacheca';sub=null;box=null;var w=shell('Insieme');w.appendChild(el('p','msg','Carico\u2026'));var mine=box;
+    host=h;C=ctx;tab='club';sub=null;box=null;var w=shell('Club');w.appendChild(el('p','msg','Carico\u2026'));var mine=box;
     var a=await C.SB.from('profiles').select('nick').eq('user_id',C.UID),o=await C.SB.rpc('is_owner');
     C.owner=o&&o.data===true;
     if(box!==mine||!alive())return;
     if(a.error){w.lastChild.textContent='Non riesco a collegarmi. Riprova tra poco.';return}
     nick=a.data&&a.data[0]?a.data[0].nick:null;
-    if(nick)draw();else askNick();
+    if(nick){draw();if(C.owner){var t=weekly();dc('theme',{week:t.week,text:t.text})}}else askNick();
   }};
 })();

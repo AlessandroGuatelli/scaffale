@@ -549,7 +549,7 @@
   function renderChrome(){
     var nav=$('nav');nav.textContent='';
     if(!PUB){appNav(nav);return}
-    if(!PUB){var zb=el('button','','Insieme');zb.type='button';zb.onclick=spaziOpen;nav.appendChild(zb)}
+    if(!PUB){var zb=el('button','','Club');zb.type='button';zb.onclick=spaziOpen;nav.appendChild(zb)}
     CATS.forEach(function(c){
       var n=items.filter(function(i){return i.cat===c.id}).length;
       var b=el('button','',c.short);b.type='button';b.appendChild(el('span','',String(n)));
@@ -587,7 +587,7 @@
     pv.setAttribute('aria-label','Pagina precedente');nx.setAttribute('aria-label','Pagina successiva');
     nav.appendChild(pv);nav.appendChild(lab);nav.appendChild(nx);host.parentNode.insertBefore(nav,host.nextSibling);
     var P=[[0,0]],cur=0,t,W=0;
-    var ATOM='button,input,select,textarea,img,canvas,svg,video,iframe,label,.kp,.post,li,.lrow2,.bar,.goal,.syrow,.sg';
+    var ATOM='.in-club,button,input,select,textarea,img,canvas,svg,video,iframe,label,.kp,.post,li,.lrow2,.bar,.goal,.syrow,.sg';
     function boxes(){
       var base=host.getBoundingClientRect().top-host.scrollTop,B=[];
       function add(r){if(r.height>1&&r.width>0)B.push([r.top-base,r.bottom-base])}
@@ -642,7 +642,7 @@
   var AV={view:'home',tab:0,page:0,box:null};
   if(!PUB)document.documentElement.classList.add('a1');
   function appNav(nav){
-    [['home','Home'],['spazi','Insieme'],['mensola','Mensola'],['anno','Anno']].forEach(function(v){
+    [['home','Home'],['spazi','Club'],['mensola','Mensola'],['anno','Anno']].forEach(function(v){
       var b=el('button','',v[1]);b.type='button';b.dataset.t=v[0];
       b.setAttribute('aria-current',String(AV.view===v[0]||(v[0]==='home'&&!!cat0(AV.view))));
       b.onclick=v[0]==='spazi'?spaziOpen:function(){appGo(v[0])};nav.appendChild(b);
@@ -745,7 +745,7 @@
     if(window.Spazi)return draw();
     if(document.getElementById('spaziJs'))return;
     var sc=document.createElement('script');sc.id='spaziJs';sc.src='spazi.js';sc.onload=draw;
-    sc.onerror=function(){sc.remove();box.textContent='Non riesco a caricare Insieme: controlla la connessione.'};document.body.appendChild(sc);
+    sc.onerror=function(){sc.remove();box.textContent='Non riesco a caricare i club: controlla la connessione.'};document.body.appendChild(sc);
   }
   function appHome(box){
     var own=items.filter(function(i){return (i.status||'own')==='own'}),pool=(own.length?own:items).slice().sort(function(a,b){return a.id<b.id?-1:1});
