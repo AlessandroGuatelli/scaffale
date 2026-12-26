@@ -90,7 +90,7 @@
     function link(t,u){var a=el('a','pill',t);a.href=u;a.target='_blank';a.rel='noopener';ac.appendChild(a)}
     var q=encodeURIComponent((it.title+' '+(it.credit||'')).trim()),music=it.cat==='cd'||it.cat==='vinili';
     if(music)link(it.spotifyUrl?'Apri su Spotify':'Cerca su Spotify',ctx.link);
-    link('Recensioni sul web','https://www.google.com/search?q='+q+'+'+encodeURIComponent(({libri:'libro',manga:'manga',film:'film',serie:'serie tv',cd:'album',vinili:'album'}[it.cat]||'')+' recensione'));
+    link('Recensioni sul web','https://www.google.com/search?q='+q+'+'+encodeURIComponent(({libri:'libro',manga:'manga',film:'film',serie:'serie tv',cd:'album',vinili:'album',giochi:'videogioco'}[it.cat]||'')+' recensione'));
     if(it.cat==='libri')link('Goodreads','https://www.goodreads.com/search?q='+q);
     if(it.cat==='film')link('Letterboxd','https://letterboxd.com/search/'+encodeURIComponent(it.title)+'/');
     var p=it.cat==='manga'?ani(it):it.cat==='libri'?books(it):music?album(it):screen(it,ctx.tm);

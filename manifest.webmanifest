@@ -1,7 +1,7 @@
 {
   "name": "Scaffale",
   "short_name": "Scaffale",
-  "description": "La mia collezione di libri, manga, film, serie TV, CD e vinili",
+  "description": "La mia collezione di libri, manga, film, serie TV, CD, vinili e videogiochi",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

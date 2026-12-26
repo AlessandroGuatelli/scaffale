@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Scaffale</title>
 <meta name="theme-color" content="#16130f">
-<meta name="description" content="La mia collezione di libri, manga, film, serie TV, CD e vinili">
+<meta name="description" content="La mia collezione di libri, manga, film, serie TV, CD, vinili e videogiochi">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
@@ -142,7 +142,7 @@ h1{position:relative;margin:18px 0 0;font-family:'Instrument Serif',Georgia,seri
 <section class="hero" id="hero">
   <div class="eyebrow"><i></i>Archivio personale</div>
   <h1>La mia<br>collezione</h1>
-  <p class="lead">Libri, manga, film, serie TV, CD e vinili. Scorri gli scaffali, prendi in mano quello che vuoi.</p>
+  <p class="lead">Libri, manga, film, serie TV, CD, vinili e videogiochi. Scorri gli scaffali, prendi in mano quello che vuoi.</p>
   <div class="stats" id="stats"></div>
   <div id="daily"></div>
   <div id="note" class="note" hidden></div>
@@ -255,7 +255,7 @@ h1{position:relative;margin:18px 0 0;font-family:'Instrument Serif',Georgia,seri
     <h3 id="ft">Aggiungi</h3>
     <button type="button" class="lnk" id="impLink">Incolla una lista di titoli</button>
     <label class="f hw">Scaffale
-      <select id="cat"><option value="libri">Libri</option><option value="manga">Manga</option><option value="film">Film</option><option value="serie">Serie TV</option><option value="cd">CD</option><option value="vinili">Vinili</option></select>
+      <select id="cat"><option value="libri">Libri</option><option value="manga">Manga</option><option value="film">Film</option><option value="serie">Serie TV</option><option value="cd">CD</option><option value="vinili">Vinili</option><option value="giochi">Videogiochi</option></select>
     </label>
     <label class="f hw">Titolo
       <input id="title" type="text" required maxlength="120" autocomplete="off">
@@ -387,7 +387,7 @@ a.pill{display:inline-flex;align-items:center;text-decoration:none;color:var(--i
     <h3 id="it2">Incolla una lista</h3>
     <p class="h2">Una riga per oggetto: Titolo; Autore; Anno. Autore e anno sono facoltativi.</p>
     <label class="f">Scaffale
-      <select id="icat"><option value="libri">Libri</option><option value="manga">Manga</option><option value="film">Film</option><option value="serie">Serie TV</option><option value="cd">CD</option><option value="vinili">Vinili</option></select>
+      <select id="icat"><option value="libri">Libri</option><option value="manga">Manga</option><option value="film">Film</option><option value="serie">Serie TV</option><option value="cd">CD</option><option value="vinili">Vinili</option><option value="giochi">Videogiochi</option></select>
     </label>
     <label class="f">Stato
       <select id="istat"><option value="own">Ce l'ho</option><option value="wish">Lista desideri</option></select>
@@ -1037,7 +1037,8 @@ html.a1 .stage .rv{opacity:1;transform:none;filter:none}
 .a-track::-webkit-scrollbar{display:none}
 .a-track .a-it{flex:none;height:100%}
 .a-track .cv{height:100%;width:auto!important}
-.a-tiles{flex:1.6 1 0;min-height:128px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:8px}
+.a-buy{border-style:dashed}.a-buy .a-fan i{font-style:normal}
+.a-tiles{flex:1.6 1 0;min-height:128px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:8px}
 .a-tile{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;min-height:0;padding:8px 4px 6px;border-radius:16px;border:1px solid var(--soft);background:var(--card);color:var(--ink);overflow:hidden}
 .a-fan{flex:1;min-height:0;width:100%;display:flex;justify-content:center;align-items:center}
 .a-fan .cv{height:88%;width:auto!important;margin:0 -7px;transform:rotate(var(--r));box-shadow:0 4px 10px rgba(0,0,0,.35);border:1px solid var(--soft)}
@@ -1241,7 +1242,8 @@ html.a1.a-stage #stages .stage.a-cur:not(.yr):not(.ms) .info{min-height:0;paddin
 .c3d[hidden]{display:none}
 .c3d button{min-height:34px;padding:0 10px;border-radius:999px;border:1.5px solid var(--soft);background:color-mix(in srgb,var(--bg) 72%,transparent);color:var(--ink);font-size:12.5px;font-weight:600;white-space:nowrap;cursor:pointer}
 .c3d button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-@media (max-width:360px){.c3d button{padding:0 7px;font-size:11.5px}}
+@media (max-width:440px){.c3d{gap:3px}.c3d button{padding:0 7px;font-size:11.5px}}
+@media (max-width:360px){.c3d button{padding:0 4px;font-size:11px}}
 html.a1.a-stage #stages .stage.a-cur:not(.yr):not(.ms){height:100vh;height:100svh;min-height:0;overflow:hidden;touch-action:pan-x;padding-top:calc(env(safe-area-inset-top) + 108px);padding-bottom:calc(env(safe-area-inset-bottom) + 82px);box-sizing:border-box}
 </style>
 <style>
@@ -1405,6 +1407,11 @@ html.kb #form .acts,html.typing #form .acts{position:static}
 #spazi .pgx button+.lnk{margin-left:12px}
 #spazi .pgx select{text-overflow:ellipsis}
 
+/* da comprare */
+.acqbody{flex:1;min-height:0;overflow-y:auto;width:100%;max-width:640px;margin:0 auto}.acqbody h3{margin:16px 0 4px;font-size:15px}
+.acqrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--soft)}.acqrow .cv{width:40px;flex:none;border-radius:6px}.acqrow .cv .ci{display:none}
+.acqt{flex:1;min-width:0;overflow-wrap:anywhere}.acqt b{display:block;font-size:14.5px}.acqrow.done .acqt b{text-decoration:line-through;opacity:.6}
+.favov.acq>.pill{align-self:center}
 /* scheda persona */
 .favov.per{z-index:35}.per .favhd h2{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .perbody{flex:1;min-height:0;width:100%;max-width:640px;margin:0 auto}.per .pgn{flex:none}
