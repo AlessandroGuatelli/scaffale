@@ -3633,13 +3633,13 @@
     else if(c==='film')await round([pTM('movie',t,d.year,true),pITF(t),pWK('it',t+' film')]);
     else if(c==='serie')await round([pTM('tv',t,d.year,true),pTV(t),pWK('it',t+' serie televisiva')]);
     else if(c==='manga')await round([pAL(short),pGB(t,a),pGB(d.title,'')]);
-    else if(c==='giochi')await round([pWK('it',t+' videogioco'),pWK('en',t+' video game')]);
+    else if(c==='giochi')await round([pGM(t)]);
     else await round([pGB(t,a),pOL(t,a)]);
     if(!good()){
       if(c==='cd'||c==='vinili')await round([pIT(short),pMB(short,''),pWK('it',q+' album'),pWK('en',q+' album')]);
       else if(c==='film')await round([pITF(short),pWK('en',t+' film')]);
       else if(c==='serie')await round([pTV(short),pWK('en',t+' TV series')]);
-      else if(c==='giochi')await round([pWK('it',short+' videogioco'),pWK('en',short)]);
+      else if(c==='giochi')await round([pGM(short)]);
       else await round([pGB(short,''),pIB(q),pOL(short,''),pWK('it',q+' '+wk),pWK('en',q)]);
     }
     if(!answered)throw new Error('rete');
@@ -3786,6 +3786,40 @@
       return {title:p.title.replace(/\s*\([^)]*\)$/,''),credit:by?by[1].replace(/\.$/,''):'',year:yy?+yy[0]:null,cover:u&&!/\.svg/i.test(u)?u:null};
     });
   }
+  /* videogiochi: Wikipedia italiana e inglese per trovarli e per la copertina, Wikidata per studio e anno */
+  async function pGM(t){
+    function wiki(lang,hint){
+      return jget('https://'+lang+'.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=12&prop=extracts%7Cpageimages%7Cpageprops&ppprop=wikibase_item&exintro=1&explaintext=1&exlimit=max&piprop=thumbnail&pithumbsize=600&pilicense=any&pilimit=max&gsrsearch='+encodeURIComponent(t+' '+hint)).then(function(d){
+        var pg=(d.query&&d.query.pages)||{};
+        return Object.keys(pg).map(function(k){return pg[k]}).sort(function(a,b){return (a.index||0)-(b.index||0)}).filter(function(p){return /videogioco|video ?game/i.test((p.extract||'').slice(0,300))});
+      });
+    }
+    var res=await Promise.allSettled([wiki('it','videogioco'),wiki('en','video game')]);
+    if(res.every(function(r){return r.status==='rejected'}))throw res[0].reason;
+    var by={},out=[];
+    res.forEach(function(r){(r.value||[]).forEach(function(p){
+      var q=p.pageprops&&p.pageprops.wikibase_item,u=p.thumbnail&&p.thumbnail.source,cover=u&&!/\.svg/i.test(u)?u:null,x=by[q||p.title];
+      if(x){if(!x.cover)x.cover=cover;return}
+      var yy=(p.extract||'').match(/\b(19[5-9]|20)\d\d\b/);
+      x=by[q||p.title]={title:p.title.replace(/\s*\([^)]*\)$/,''),credit:'',year:yy?+yy[0]:null,cover:cover,q:q};out.push(x);
+    })});
+    try{await gameFacts(out.slice(0,12))}catch(e){}
+    return out;
+  }
+  async function gameFacts(list){
+    var api='https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&origin=*&';
+    var ids=list.map(function(x){return x.q}).filter(Boolean);if(!ids.length)return;
+    var E=(await jget(api+'props=claims&ids='+ids.join('%7C'))).entities||{},dev=[];
+    function vals(q,p){return ((E[q]&&E[q].claims&&E[q].claims[p])||[]).map(function(c){return c.mainsnak&&c.mainsnak.datavalue&&c.mainsnak.datavalue.value}).filter(Boolean)}
+    list.forEach(function(x){
+      var years=vals(x.q,'P577').map(function(v){return parseInt(String(v.time).slice(1,5),10)}).filter(Boolean);
+      if(years.length)x.year=Math.min.apply(null,years);
+      var d=vals(x.q,'P178')[0];if(d&&d.id){x.dev=d.id;if(dev.indexOf(d.id)<0)dev.push(d.id)}
+    });
+    if(!dev.length)return;
+    var L=(await jget(api+'props=labels&languages=it%7Cen%7Cmul&ids='+dev.join('%7C'))).entities||{};
+    list.forEach(function(x){var l=x.dev&&L[x.dev]&&L[x.dev].labels,n=l&&(l.it||l.en||l.mul);if(n)x.credit=n.value});
+  }
   async function searchOnline(c,t,a,y,src){
     var q=(t+' '+a).trim(),code=NUM.test(t)?t.replace(/[\s-]/g,''):null,P=[];
     if(c==='cd'||c==='vinili'){
@@ -3804,6 +3838,8 @@
     }else if(c==='libri'){
       if(code)P=[pGB(t,a,code),pOL(t,a,code)];
       else if(q)P=[pOL(t,a),pGB(t,a)];
+    }else if(c==='giochi'){
+      if(t&&!code)P=[pGM(t)];
     }
     var res=await Promise.allSettled(P),out=[],bad=null;
     res.forEach(function(r){if(r.status==='fulfilled')out=out.concat(r.value||[]);else bad=bad||r.reason});
