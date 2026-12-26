@@ -3803,6 +3803,9 @@
       var yy=(p.extract||'').match(/\b(19[5-9]|20)\d\d\b/);
       x=by[q||p.title]={title:p.title.replace(/\s*\([^)]*\)$/,''),credit:'',year:yy?+yy[0]:null,cover:cover,q:q};out.push(x);
     })});
+    /* prima il titolo esatto; via le voci che nel titolo non hanno le parole cercate */
+    var w=nrm(t).split(' '),hit=out.filter(function(x){var n=nrm(x.title);return w.every(function(k){return n.indexOf(k)>=0})});
+    if(hit.length)out=hit.sort(function(a,b){return (nrm(b.title)===nrm(t))-(nrm(a.title)===nrm(t))});
     try{await gameFacts(out.slice(0,12))}catch(e){}
     return out;
   }
